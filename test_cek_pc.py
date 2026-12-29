@@ -47,6 +47,7 @@ def sha(teks):
 class LHMPalsu(BaseHTTPRequestHandler):
     """Meniru cek kata sandi LHM 0.9.6: dibandingkan SHA256(isi config)."""
     hash_sandi = ""
+    data = DATA
 
     def do_GET(self):
         auth = self.headers.get("Authorization", "")
@@ -54,7 +55,7 @@ class LHMPalsu(BaseHTTPRequestHandler):
         ok = sha(sandi) == self.hash_sandi
         self.send_response(200 if ok else 401)
         self.end_headers()
-        self.wfile.write(json.dumps(DATA).encode("utf-8") if ok else b"401")
+        self.wfile.write(json.dumps(self.data).encode("utf-8") if ok else b"401")
 
     def log_message(self, *args):
         pass
@@ -337,6 +338,45 @@ def tes_v1_6():
     print("Cek fitur v1.6 (pemulihan port otomatis) lulus.")
 
 
+def tes_v1_7():
+    # ---- grafik 24 jam: satu titik = rata-rata sampel 5 detik per menit ----
+    with tempfile.TemporaryDirectory() as tmp:
+        alamat_lama = {}
+        for nama in ("ANALISA_FILE", "LAPORAN_FILE", "ADDR_FILE", "QR_FILE"):
+            alamat_lama[nama] = getattr(cek_pc, nama)
+            setattr(cek_pc, nama, os.path.join(tmp, nama + ".txt"))
+        try:
+            m = cek_pc.Monitor()
+            m.catat_menit(600, 10.0, 20.0)      # menit ke-10, sampel 1
+            m.catat_menit(630, 30.0, 40.0)      # menit ke-10, sampel 2
+            m.catat_menit(660, 50.0, 60.0)      # menit ke-11 (menit 10 selesai)
+            assert list(m.hist_t24) == [600], list(m.hist_t24)
+            assert m.hist_cpu24[0] == 20.0 and m.hist_ram24[0] == 30.0   # rata-rata
+            h = m.history()
+            # menit yang sedang berjalan ikut tampil (sementara)
+            assert h["t24"] == [600, 660] and h["cpu24"] == [20.0, 50.0], h
+            assert h["ram24"] == [30.0, 60.0], h
+            # tampilan 60 menit tetap tersedia (titik 5 detik)
+            assert len(h["t"]) == len(h["cpu"]) == len(h["ram"])
+            # penampung 24 jam tidak melebihi 24 jam + cadangan
+            for i in range(1450):
+                m.catat_menit(720 + i * 60, 1.0, 2.0)
+            assert len(m.hist_t24) == m.hist_t24.maxlen == cek_pc.HISTORY24_MINUTES + 2
+            assert m.hist_t24[0] > 600            # yang paling tua sudah terbuang
+        finally:
+            for nama, nilai in alamat_lama.items():
+                setattr(cek_pc, nama, nilai)
+
+    # ---- .NET Framework: hasil baca berupa angka atau tak diketahui ----
+    rel = cek_pc.dotnet_release()
+    assert rel is None or isinstance(rel, int), rel
+    assert cek_pc.DOTNET_MIN == 461808
+
+    # ---- setup_suhu kini melaporkan berhasil/tidak (exit code .bat) ----
+    assert cek_pc.__version__ == "1.7"
+    print("Cek fitur v1.7 (grafik 24 jam + deteksi .NET) lulus.")
+
+
 def main():
     assert cek_pc.suhu_dari_lhm(DATA) == HARAPAN, cek_pc.suhu_dari_lhm(DATA)
 
@@ -358,7 +398,8 @@ def main():
         cek_pc.atur_lhm()           # dijalankan ulang: sandi tidak boleh berganti
         assert isi_config()["authenticationPassword"] == tersimpan
         LHMPalsu.hash_sandi = sha(tersimpan)
-        assert cek_pc.baca_suhu_lhm() == HARAPAN
+        hasil, alasan = cek_pc.baca_suhu_lhm()
+        assert hasil == HARAPAN and alasan == "", (hasil, alasan)
 
         # LHM ditutup (menyimpan hash) lalu dibuka lagi: harus tetap terbaca
         pohon = ET.parse(cek_pc.LHM_CONFIG)
@@ -367,11 +408,29 @@ def main():
                 e.set("value", sha(tersimpan))
         pohon.write(cek_pc.LHM_CONFIG)
         LHMPalsu.hash_sandi = sha(sha(tersimpan))
-        assert cek_pc.baca_suhu_lhm() == HARAPAN
+        hasil, alasan = cek_pc.baca_suhu_lhm()
+        assert hasil == HARAPAN and alasan == "", (hasil, alasan)
+
+        # v1.7: sandi salah -> alasan 'sandi' (LHM perlu dinyalakan ulang)
+        LHMPalsu.hash_sandi = sha("ngawur")
+        hasil, alasan = cek_pc.baca_suhu_lhm()
+        assert hasil == [] and alasan == "sandi", (hasil, alasan)
+
+        # v1.7: LHM hidup tapi tidak punya sensor suhu -> alasan 'kosong'
+        # (config kini berisi sha(tersimpan), jadi sandi efektifnya itu)
+        LHMPalsu.hash_sandi = sha(sha(tersimpan))
+        LHMPalsu.data = {"Text": "Sensor", "Children": [
+            {"Text": "PC", "Children": [alat("Intel Core i5", "/intelcpu/0",
+                                              sensor("CPU Total", "12,0 %", "Load"))]}]}
+        hasil, alasan = cek_pc.baca_suhu_lhm()
+        assert hasil == [] and alasan == "kosong", (hasil, alasan)
+        LHMPalsu.data = DATA
 
         server.shutdown()
         server.server_close()
-        assert cek_pc.baca_suhu_lhm() == []
+        # v1.7: web server mati -> alasan 'mati'
+        hasil, alasan = cek_pc.baca_suhu_lhm()
+        assert hasil == [] and alasan == "mati", (hasil, alasan)
 
         # alamat_ip.txt ikut berubah saat IP berubah
         monitor = cek_pc.Monitor()
@@ -399,6 +458,7 @@ def main():
     tes_v1_4()
     tes_v1_5()
     tes_v1_6()
+    tes_v1_7()
     print("Semua cek lulus.")
 
 
