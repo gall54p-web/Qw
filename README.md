@@ -8,9 +8,10 @@ lewat Wi-Fi lokal maupun dari mana saja lewat internet
 Fitur utama:
 - Dashboard web ringan, tampilan disesuaikan untuk layar HP
 - CPU (total + per kernel), RAM, disk, suhu CPU/GPU/SSD, jaringan
-- Grafik tren CPU & RAM 60 menit terakhir (v1.5: bug lama yang
-  membuat grafik tidak pernah menggambar sudah diperbaiki; sumbu
-  waktu memakai jam PC agar benar walau jam HP/PC berbeda)
+- Grafik tren CPU & RAM 24 jam terakhir dengan pilihan tampilan
+  60 menit (v1.7; satu titik 24 jam = rata-rata per menit, pilihan
+  rentang diingat di HP). Sumbu waktu memakai jam PC agar benar
+  walau jam HP/PC berbeda (v1.5)
 - 10 proses paling berat
 - PIN opsional untuk mengamankan dashboard
 - Alamat PC otomatis dikirim ke bot Telegram setiap dinyalakan
@@ -30,6 +31,11 @@ Fitur utama:
   proses lama, sisa itu dihentikan; bila dipakai program lain,
   program otomatis pindah ke port bebas berikutnya - alamat baru
   langsung dikirim ke Telegram dan tertulis di alamat_ip.txt
+- Suhu lebih tangguh di Windows 10 (v1.7): .NET Framework 4.7.2
+  (syarat LibreHardwareMonitor 0.9.6) diperiksa lebih dulu beserta
+  petunjuk memasangnya; LibreHardwareMonitor yang mati/salah atur
+  dinyalakan ulang otomatis; kotak Suhu menuliskan penyebab yang
+  sebenarnya bila sensor tidak terbaca
 - Analisa 24 jam: aplikasi apa yang paling memberatkan CPU & RAM
   (dashboard, laporan_24jam.txt, ringkasan harian ke Telegram)
 
