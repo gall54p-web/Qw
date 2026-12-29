@@ -26,6 +26,10 @@ Fitur utama:
   `gall54p-web/Qw` (privat, butuh token sekali isi di
   `config_github.txt`); repo cadangan: `gall54p-web/CPU` (publik).
   Periksa hubungan & token: `python cek_pc.py --cek-github`
+- Port server pulih otomatis (v1.6): bila port 8000 dipakai sisa
+  proses lama, sisa itu dihentikan; bila dipakai program lain,
+  program otomatis pindah ke port bebas berikutnya - alamat baru
+  langsung dikirim ke Telegram dan tertulis di alamat_ip.txt
 - Analisa 24 jam: aplikasi apa yang paling memberatkan CPU & RAM
   (dashboard, laporan_24jam.txt, ringkasan harian ke Telegram)
 
@@ -39,11 +43,11 @@ Indonesia) ada di PANDUAN.txt.
 
 ## Pembaruan
 Versi terbaru selalu ada di branch `main` repo utama
-`gall54p-web/Qw` (privat) dan repo cadangan `gall54p-web/CPU`
-(publik). Untuk menerbitkan versi baru: perbarui `cek_pc.py` dan
-naikkan angka di `version.txt` di kedua repo. Semua PC yang
+`gall54p-web/Qw` (privat). Untuk menerbitkan versi baru: perbarui
+`cek_pc.py` dan naikkan angka di `version.txt`. Semua PC yang
 memakai program ini akan memperbarui dirinya sendiri dalam 6 jam
-berikutnya.
+berikutnya (repo cadangan `gall54p-web/CPU` tetap terbaca bila
+repo utama tidak bisa dihubungi).
 
 ## File
 - `cek_pc.py`            : program utama (Python 3.7+, butuh psutil)

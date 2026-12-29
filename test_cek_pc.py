@@ -3,6 +3,8 @@ import base64
 import hashlib
 import json
 import os
+import socket
+import sys
 import tempfile
 import threading
 import time
@@ -265,6 +267,76 @@ def tes_v1_5():
     print("Cek fitur v1.5 (grafik + repo privat) lulus.")
 
 
+def tes_v1_6():
+    # ---- adalah_cekpc: mengenali cek_pc.py, folder mana pun ----
+    class Palsu:
+        def __init__(self, cmd):
+            self.cmd = cmd
+
+        def cmdline(self):
+            return self.cmd
+
+    assert cek_pc.adalah_cekpc(Palsu(["python", "cek_pc.py"]))
+    assert cek_pc.adalah_cekpc(
+        Palsu(["python", os.path.join("folder", "cek_pc.py"), "--latar"]))
+    assert not cek_pc.adalah_cekpc(Palsu(["python", "test_cek_pc.py"]))
+    assert not cek_pc.adalah_cekpc(Palsu(["python", "cek_pc.py.lama"]))
+    assert not cek_pc.adalah_cekpc(Palsu(["python", "program_lain.py"]))
+
+    # ---- port sibuk: pulih otomatis (pindah port), bukan gagal ----
+    penahan = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    penahan.bind(("0.0.0.0", 0))
+    penahan.listen(1)
+    port_sibuk = penahan.getsockname()[1]
+
+    class Args:
+        pass
+
+    a = Args()
+    a.port = port_sibuk
+    httpd = cek_pc.ikat_port(a)
+    try:
+        assert httpd is not None, "ikat_port gagal padahal harus pindah port"
+        assert a.port == port_sibuk + 1, (a.port, port_sibuk)
+        assert httpd.server_address[1] == port_sibuk + 1
+        # pemegang port teridentifikasi (Windows) atau tak diketahui (Linux)
+        p = cek_pc.pemegang_port(port_sibuk)
+        assert p is None or p.pid == os.getpid(), p
+    finally:
+        httpd.server_close()
+        penahan.close()
+
+    # ---- port bebas: dipakai apa adanya ----
+    s = socket.socket()
+    s.bind(("0.0.0.0", 0))
+    port_bebas = s.getsockname()[1]
+    s.close()
+    a2 = Args()
+    a2.port = port_bebas
+    httpd2 = cek_pc.ikat_port(a2)
+    try:
+        assert httpd2 is not None and a2.port == port_bebas, (a2.port, port_bebas)
+    finally:
+        httpd2.server_close()
+
+    # ---- simpan_args menyimpan port yang benar-benar dipakai ----
+    with tempfile.TemporaryDirectory() as tmp:
+        berkas = os.path.join(tmp, "args.json")
+        asli_argv, asli_file = sys.argv, cek_pc.ARGS_FILE
+        cek_pc.ARGS_FILE = berkas
+        try:
+            sys.argv = ["cek_pc.py", "--background", "--internet"]
+            cek_pc.simpan_args(8017)          # tidak ada --port -> ditambahkan
+            assert json.load(open(berkas))[-2:] == ["--port", "8017"]
+            sys.argv = ["cek_pc.py", "--port", "8000", "--latar"]
+            cek_pc.simpan_args(8017)          # --port lama -> diganti
+            assert json.load(open(berkas)) == ["--port", "8017", "--latar"]
+        finally:
+            sys.argv = asli_argv
+            cek_pc.ARGS_FILE = asli_file
+    print("Cek fitur v1.6 (pemulihan port otomatis) lulus.")
+
+
 def main():
     assert cek_pc.suhu_dari_lhm(DATA) == HARAPAN, cek_pc.suhu_dari_lhm(DATA)
 
@@ -326,6 +398,7 @@ def main():
     tes_v1_3()
     tes_v1_4()
     tes_v1_5()
+    tes_v1_6()
     print("Semua cek lulus.")
 
 

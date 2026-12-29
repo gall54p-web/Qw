@@ -1,5 +1,5 @@
 ======================================================================
-  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.5)
+  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.6)
 ======================================================================
 
 APA INI?
@@ -9,6 +9,25 @@ suhu, jaringan, dan aplikasi paling berat) pada sebuah halaman
 web. Halaman itu bisa dibuka lewat Safari di iPhone, baik saat
 iPhone berada di Wi-Fi yang sama dengan PC, maupun dari mana
 saja lewat internet (mode tunnel).
+
+BARU DI VERSI 1.6
+-----------------
+1. TIDAK LAGI GAGAL KARENA PORT 8000 SIBUK
+   Dulu, bila port 8000 masih dipakai (misalnya sisa program yang
+   belum mati bersih atau program lain), Cek PC langsung gagal
+   menyala dengan pesan "Port 8000 sepertinya sedang dipakai
+   program lain". Sekarang program menyembuhkan sendiri: sisa Cek
+   PC lama yang masih memegang port dihentikan dulu; bila port
+   cuma tertahan bekas koneksi lama, port itu tetap dipakai; dan
+   bila benar-benar dipakai program lain, Cek PC otomatis pindah
+   ke port berikutnya yang bebas. Alamat terbaru selalu tertulis
+   di alamat_ip.txt dan dikirim ke Telegram, jadi tidak perlu
+   mengutak-atik apa pun.
+
+2. STOP DAN PENDETEKSIAN LEBIH TAJAM
+   MULAI/STOP kini mengenali Cek PC yang berjalan dari folder mana
+   pun di PC itu (dulu hanya folder yang sama), termasuk sisa
+   proses lama yang tidak mati bersih setelah pembaruan.
 
 BARU DI VERSI 1.5
 -----------------
@@ -355,8 +374,13 @@ MASALAH UMUM
     Jalankan STOP_CEK_PC.bat lalu MULAI_CEK_PC.bat.
 
 [X] Port 8000 sedang dipakai
-    Di MULAI_CEK_PC.bat tambahkan  --port 8080  pada baris yang sama
-    dengan --background.
+    Sejak v1.6 program menyembuhkan sendiri: sisa Cek PC lama
+    dihentikan, dan bila port benar-benar dipakai program lain,
+    program otomatis pindah ke port yang bebas. Pesan gagal seperti
+    ini hampir tidak mungkin muncul lagi. Bila tetap muncul
+    (port 8000-8020 semuanya sibuk), jalankan STOP_CEK_PC.bat lalu
+    MULAI_CEK_PC.bat; bila masih gagal, tambahkan  --port 9000
+    pada baris yang sama dengan --background di MULAI_CEK_PC.bat.
 
 [X] Grafik kosong / tidak menggambar (masalah versi lama)
     Ini bug lama yang sudah diperbaiki di v1.5. Pastikan program
@@ -412,4 +436,4 @@ UNTUK PENGECEKAN (boleh diabaikan)
     python test_cek_pc.py
 Memeriksa bagian pembacaan suhu, file alamat, pengaturan
 Telegram, analisa 24 jam, perbaikan grafik, urutan repo
-pembaruan, dan pembandingan versi.
+pembaruan, pembandingan versi, dan pemulihan port otomatis.
