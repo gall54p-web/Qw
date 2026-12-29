@@ -21,6 +21,18 @@ CARA PAKAI
   Periksa hubungan ke repo       : python cek_pc.py --cek-github
   Tes kirim pesan Telegram       : python cek_pc.py --telegram-test
 
+BARU DI VERSI 1.6
+-----------------
+  - PORT TIDAK LAGI MEMBUAT PROGRAM GAGAL. Dulu, bila port 8000 masih
+    dipakai (sisa proses lama / program lain), program langsung mati.
+    Sekarang: sisa Cek PC lama dihentikan dulu; bila port cuma
+    tertahan bekas koneksi lama (TIME_WAIT) tetap dipakai; bila
+    benar-benar dipakai program lain, otomatis pindah ke port bebas
+    berikutnya. Alamat terbaru selalu dikirim ke Telegram dan tertulis
+    di alamat_ip.txt.
+  - STOP dan deteksi "sudah berjalan" kini mengenali Cek PC dari
+    folder mana pun di PC itu (dulu hanya folder yang sama).
+
 BARU DI VERSI 1.5
 -----------------
   - GRAFIK CPU/RAM DIPERBAIKI. Grafik 60 menit ternyata tidak pernah
@@ -103,7 +115,7 @@ except ImportError:
     print("    python -m pip install psutil")
     sys.exit(1)
 
-__version__ = "1.5"
+__version__ = "1.6"
 IS_WINDOWS = platform.system() == "Windows"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TUNNEL_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
@@ -585,11 +597,24 @@ def mulai_ulang_otomatis():
     os._exit(0)
 
 
-def simpan_args():
-    """Ingat argumen awal agar instance latar belakang bisa dinyalakan ulang."""
+def simpan_args(port_berlaku=None):
+    """Ingat argumen awal agar instance latar belakang bisa dinyalakan ulang.
+
+    v1.6: bila port dipindah otomatis karena sibuk, yang disimpan adalah
+    port yang benar-benar dipakai - supaya nyalakan ulang tetap konsisten.
+    """
+    a = [x for x in sys.argv[1:] if x != "--menunggu-restart"]
+    if port_berlaku is not None:
+        for i, x in enumerate(a):
+            if x == "--port" and i + 1 < len(a):
+                a[i + 1] = str(port_berlaku)
+            elif x.startswith("--port="):
+                a[i] = "--port=" + str(port_berlaku)
+        if "--port" not in a and not any(x.startswith("--port=") for x in a):
+            a += ["--port", str(port_berlaku)]
     try:
         with open(ARGS_FILE, "w", encoding="utf-8") as f:
-            json.dump([a for a in sys.argv[1:] if a != "--menunggu-restart"], f)
+            json.dump(a, f)
     except OSError:
         pass
 
@@ -1930,22 +1955,76 @@ class Handler(BaseHTTPRequestHandler):
 #  LATAR BELAKANG (tanpa jendela CMD)
 # ==================================================================
 
-def cari_instance():
-    """Proses cek_pc.py dari folder ini yang berjalan di latar belakang."""
+def adalah_cekpc(p):
+    """True bila proses p menjalankan cek_pc.py (folder mana pun).
+
+    v1.6: dipakai mengenali sisa proses Cek PC lama yang memegang port.
+    """
+    try:
+        cmd = [os.path.normcase(a) for a in p.cmdline()]
+    except (psutil.Error, OSError):
+        return False
+    return any(a == "cek_pc.py" or a.endswith(os.sep + "cek_pc.py") for a in cmd)
+
+
+def cari_instance(semua_folder=False):
+    """Proses cek_pc.py yang berjalan di latar belakang.
+
+    semua_folder=False : hanya yang menjalankan file cek_pc.py di folder
+                         ini (untuk MULAI/pembaruan - salinan Cek PC di
+                         folder lain tidak diganggu).
+    semua_folder=True  : cek_pc.py dari folder mana pun (untuk STOP dan
+                         membersihkan sisa proses lama - v1.6).
+    """
     aku = {os.getpid()} | {p.pid for p in psutil.Process().parents()}
     skrip = os.path.normcase(os.path.abspath(__file__))
     hasil = []
     for p in psutil.process_iter():
         try:
-            if p.pid not in aku and any(os.path.normcase(a) == skrip for a in p.cmdline()):
+            if p.pid in aku:
+                continue
+            if semua_folder:
+                if adalah_cekpc(p):
+                    hasil.append(p)
+            elif any(os.path.normcase(a) == skrip for a in p.cmdline()):
                 hasil.append(p)
         except (psutil.Error, OSError):
             continue
     return hasil
 
 
+def pemegang_port(port):
+    """Proses yang sedang MENDENGAR di port itu; None bila tak diketahui."""
+    try:
+        for k in psutil.net_connections(kind="inet"):
+            if (k.status == psutil.CONN_LISTEN and k.laddr
+                    and k.laddr.port == port and k.pid):
+                try:
+                    return psutil.Process(k.pid)
+                except psutil.Error:
+                    return None
+    except Exception:
+        pass
+    return None
+
+
+def hentikan_proses(p):
+    """Matikan proses beserta anak-anaknya (cloudflared ikut mati)."""
+    daftar = [p]
+    try:
+        daftar += p.children(recursive=True)
+    except psutil.Error:
+        pass
+    for q in daftar:
+        try:
+            q.kill()
+        except psutil.Error:
+            pass
+    psutil.wait_procs(daftar, timeout=5)
+
+
 def stop_background():
-    daftar = cari_instance()
+    daftar = cari_instance(semua_folder=True)   # v1.6: folder mana pun
     if not daftar:
         log("[i] Cek PC tidak sedang berjalan di latar belakang.")
         return
@@ -2014,7 +2093,10 @@ def start_background(args):
     if m:
         show_url(m.group(0), "BUKA DARI IPHONE  (bisa dari mana saja)")
     elif not args.internet:
-        show_url("http://%s:%d" % (local_ip(), args.port),
+        # v1.6: port bisa berbeda dari yang diminta (pindah otomatis);
+        # ambil port sebenarnya dari alamat_ip.txt tulisan instance baru
+        m2 = re.search(r"Satu Wi-Fi\s*:\s*http://[\d.]+:(\d+)", isi)
+        show_url("http://%s:%s" % (local_ip(), m2.group(1) if m2 else args.port),
                  "BUKA DARI IPHONE  (Wi-Fi yang sama dengan PC)")
     else:
         log("[!] Alamat internet belum tersedia. Program terus mencoba di latar")
@@ -2037,6 +2119,82 @@ def start_background(args):
 class Server(ThreadingHTTPServer):
     # Di Windows SO_REUSEADDR membiarkan dua program memakai port yang sama.
     allow_reuse_address = not IS_WINDOWS
+
+
+class ServerPaksa(Server):
+    """Server dengan SO_REUSEADDR - hanya untuk pemulihan port (v1.6).
+
+    Dipakai ikat_port SATU-SAATUNYA setelah dipastikan tidak ada yang
+    mendengarkan di port itu, supaya port yang cuma tertahan bekas
+    koneksi lama (TIME_WAIT) tetap bisa dipakai kembali.
+    """
+    allow_reuse_address = True
+
+
+def ikat_port(args):
+    """v1.6: pasang server di port; bila sibuk, pulihkan otomatis.
+
+    Dulu program langsung gagal menyala begitu portnya sibuk. Kini:
+      1. bila pemegang portnya sisa Cek PC lama, ia dihentikan dulu;
+      2. bila tidak ada yang mendengarkan di port itu (hanya bekas
+         TIME_WAIT), port tetap dipakai lewat SO_REUSEADDR;
+      3. bila benar-benar dipakai program lain, otomatis pindah ke
+         port berikutnya yang bebas (maksimal +20).
+    args.port diperbarui bila pindah, sehingga alamat yang ditulis ke
+    alamat_ip.txt dan dikirim ke Telegram tetap benar.
+    Kembalikan objek Server, atau None bila dua puluh port berturut-
+    turut semuanya sibuk.
+    """
+    def coba(reuse=False):
+        kelas = ServerPaksa if reuse else Server
+        return kelas(("0.0.0.0", args.port), Handler)
+
+    try:
+        return coba()                               # kondisi normal
+    except OSError:
+        pass
+    pemegang = pemegang_port(args.port)
+    if pemegang and adalah_cekpc(pemegang):
+        log("[i] Sisa Cek PC lama masih memegang port %d (PID %d)."
+            % (args.port, pemegang.pid))
+        log("    Dihentikan dulu supaya yang baru bisa menyala...")
+        hentikan_proses(pemegang)
+        for _ in range(10):                         # tunggu maks. 10 detik
+            time.sleep(1)
+            try:
+                return coba()
+            except OSError:
+                if pemegang_port(args.port) is None:
+                    try:
+                        return coba(reuse=True)     # tinggal bekas TIME_WAIT
+                    except OSError:
+                        pass
+        pemegang = pemegang_port(args.port)
+    if pemegang is None:
+        # tak ada yang mendengar: hampir pasti bekas TIME_WAIT - aman dipaksa
+        try:
+            return coba(reuse=True)
+        except OSError:
+            pass
+    else:
+        try:
+            log("[!] Port %d dipakai program lain: %s (PID %d)."
+                % (args.port, pemegang.name(), pemegang.pid))
+        except psutil.Error:
+            log("[!] Port %d dipakai program lain." % args.port)
+    port_minta = args.port
+    for args.port in range(port_minta + 1, port_minta + 21):
+        try:
+            httpd = coba()
+        except OSError:
+            continue
+        log("[i] Otomatis pindah ke port %d - tidak perlu diutak-atik lagi." % args.port)
+        return httpd
+    args.port = port_minta
+    log("[X] Port %d sampai %d semuanya sibuk." % (port_minta, port_minta + 20))
+    log("    Hentikan program lain yang memakai port itu, atau nyalakan")
+    log("    dengan port pilihan sendiri, contoh:  python cek_pc.py --port 9000")
+    return None
 
 
 def main():
@@ -2098,25 +2256,32 @@ def main():
         return start_background(args)
     if args.pin:
         PIN = args.pin.strip()
-    PORT = args.port
     LATAR = bool(args.latar)
 
-    httpd = None
-    for _ in range(45 if args.menunggu_restart else 1):
-        try:
-            httpd = Server(("0.0.0.0", args.port), Handler)
-            break
-        except OSError:
-            if not args.menunggu_restart:
-                log("[X] Port %d sepertinya sedang dipakai program lain." % args.port)
-                log("    Coba port lain, contoh:  python cek_pc.py --port 8080")
-                sys.exit(1)
-            time.sleep(1)          # instance lama sedang mati; tunggu portnya lepas
+    # v1.6: port sibuk tidak lagi membuat program gagal menyala -
+    # sisa Cek PC lama dihentikan, dan bila perlu pindah port otomatis.
+    port_minta = args.port
+    if args.menunggu_restart:
+        httpd = None
+        for _ in range(45):        # instance lama sedang mati; tunggu portnya lepas
+            try:
+                httpd = Server(("0.0.0.0", args.port), Handler)
+                break
+            except OSError:
+                time.sleep(1)
+        if httpd is None:
+            log("[!] Port %d belum lepas juga - memulihkan..." % args.port)
+            httpd = ikat_port(args)
+    else:
+        httpd = ikat_port(args)
     if httpd is None:
-        log("[X] Port %d tetap sibuk. Jalankan MULAI_CEK_PC.bat lagi." % args.port)
-        sys.exit(1)
+        sys.exit(1)                # penjelasannya sudah ditulis ikat_port
+    PORT = args.port               # bisa berbeda dari port_minta (pindah otomatis)
+    if args.port != port_minta:
+        log("[i] Dashboard memakai port %d. Alamat terbaru selalu ada di" % args.port)
+        log("    alamat_ip.txt dan dikirim ke Telegram.")
 
-    simpan_args()
+    simpan_args(args.port)
     MONITOR = Monitor()
     MONITOR.start()
     for _ in range(80):
