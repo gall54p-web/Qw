@@ -1,0 +1,17 @@
+# file buatan program - jangan diunggah
+alamat_ip.txt
+cek_pc.log
+qr_cek_pc.png
+.cekpc_argumen.json
+cek_pc.py.lama
+cek_pc.py.baru
+alamat_tunnel.txt
+config_telegram.txt
+config_github.txt
+LibreHardwareMonitor/
+LibreHardwareMonitor.zip
+cloudflared
+cloudflared.exe
+analisa_proses.json
+laporan_24jam.txt
+__pycache__/

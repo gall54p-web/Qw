@@ -1,0 +1,333 @@
+"""Cek cepat bagian penting cek_pc.py:  python test_cek_pc.py"""
+import base64
+import hashlib
+import json
+import os
+import tempfile
+import threading
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import cek_pc
+
+
+def sensor(nama, nilai, jenis="Temperature"):
+    return {"Text": nama, "Type": jenis, "Value": nilai, "RawValue": nilai, "Children": []}
+
+
+def alat(nama, hid, *isi):
+    return {"Text": nama, "HardwareId": hid,
+            "Children": [{"Text": "Temperatures", "Children": list(isi)}]}
+
+
+# bentuk data.json LibreHardwareMonitor; desimal koma = Windows bahasa Indonesia
+DATA = {"Text": "Sensor", "Children": [{"Text": "PC", "Children": [
+    alat("Samsung SSD 970", "/nvme/0", sensor("Temperature", "38,0 \u00b0C"),
+         sensor("Warning Temperature", "85,0 \u00b0C"), sensor("Critical Temperature", "90,0 \u00b0C")),
+    alat("GeForce GTX", "/gpu-nvidia/0", sensor("GPU Core", "51.5 \u00b0C")),
+    alat("Intel Core i5", "/intelcpu/0", sensor("CPU Package", "62,4 \u00b0C"),
+         sensor("CPU Core #1 Distance to TjMax", "40,0 \u00b0C"),
+         sensor("CPU Total", "12,0 %", "Load")),
+    alat("Nuvoton", "/lpc/nct", sensor("Temperature #3", "127,0 \u00b0C"),
+         sensor("Temperature #4", " \u00b0C")),
+]}]}
+HARAPAN = [{"label": "CPU Package", "value": 62.4},
+           {"label": "GPU Core", "value": 51.5},
+           {"label": "Samsung SSD 970", "value": 38.0}]
+
+
+def sha(teks):
+    return hashlib.sha256(teks.encode("utf-8")).hexdigest()
+
+
+class LHMPalsu(BaseHTTPRequestHandler):
+    """Meniru cek kata sandi LHM 0.9.6: dibandingkan SHA256(isi config)."""
+    hash_sandi = ""
+
+    def do_GET(self):
+        auth = self.headers.get("Authorization", "")
+        _, _, sandi = base64.b64decode(auth[6:]).decode("utf-8").partition(":")
+        ok = sha(sandi) == self.hash_sandi
+        self.send_response(200 if ok else 401)
+        self.end_headers()
+        self.wfile.write(json.dumps(DATA).encode("utf-8") if ok else b"401")
+
+    def log_message(self, *args):
+        pass
+
+
+def isi_config():
+    return {e.get("key"): e.get("value") for e in ET.parse(cek_pc.LHM_CONFIG).getroot().iter("add")}
+
+
+def tes_v1_2():
+    # ---- pembandingan versi ----
+    assert cek_pc.versi_tuple("1.10") > cek_pc.versi_tuple("1.9"), "1.10 harus > 1.9"
+    assert cek_pc.versi_tuple("1.2") == cek_pc.versi_tuple("1.2")
+    assert cek_pc.versi_tuple("0.9") < cek_pc.versi_tuple("1.0")
+
+    # ---- pembacaan config_telegram.txt ----
+    with tempfile.TemporaryDirectory() as tmp:
+        berkas = os.path.join(tmp, "config_telegram.txt")
+        with open(berkas, "w", encoding="utf-8") as f:
+            f.write("# komentar\n\nTOKEN = abc123 \nchat_id=194\nlain=x\n")
+        cek_pc.TELEGRAM_FILE = berkas
+        cfg = cek_pc.baca_config_telegram()
+        assert cfg.get("token") == "abc123", cfg
+        assert cfg.get("chat_id") == "194", cfg
+        # config hilang -> dibuatkan contoh kosong
+        cek_pc.TELEGRAM_FILE = os.path.join(tmp, "baru.txt")
+        assert cek_pc.baca_config_telegram() == {}
+        assert os.path.isfile(cek_pc.TELEGRAM_FILE)
+        with open(cek_pc.TELEGRAM_FILE, encoding="utf-8") as f:
+            assert "token=" in f.read()
+        cek_pc.TELEGRAM_FILE = os.path.join(
+            os.path.dirname(os.path.abspath(cek_pc.__file__)), "config_telegram.txt")
+
+    # ---- susunan pesan alamat ----
+    port_lama, tun_lama = cek_pc.PORT, cek_pc.TUNNEL_URL
+    cek_pc.PORT = 8000
+    cek_pc.TUNNEL_URL = "https://coba-cek.trycloudflare.com"
+    teks = cek_pc.pesan_alamat("192.168.1.5")
+    assert "192.168.1.5" in teks, teks
+    assert "http://192.168.1.5:8000" in teks, teks
+    assert "coba-cek.trycloudflare.com" in teks, teks
+    teks2 = cek_pc.pesan_alamat("127.0.0.1")
+    assert "Satu Wi-Fi" not in teks2, teks2
+    # pesan saat mulai memuat versi (v1.4: alamat internet "menyusul")
+    st = {"hostname": "PC-KU", "os": "Windows 11"}
+    cek_pc.TUNNEL_URL = None
+    pm = cek_pc.pesan_mulai(st, "192.168.1.5")
+    assert cek_pc.__version__ in pm and "PC-KU" in pm and "menyusul" in pm, pm
+    cek_pc.PORT, cek_pc.TUNNEL_URL = port_lama, tun_lama
+
+    # ---- alamat repo pembaruan ----
+    for u in cek_pc.url_file("version.txt"):
+        assert u.endswith("/version.txt") and ("raw.githubusercontent.com" in u
+                                               or "jsdelivr" in u), u
+
+    print("Cek fitur v1.2 (Telegram + pembaruan) lulus.")
+
+
+def tes_v1_4():
+    # ---- pesan mulai: internet "menyusul", bukan "belum tersedia" ----
+    port_lama, tun_lama = cek_pc.PORT, cek_pc.TUNNEL_URL
+    cek_pc.PORT, cek_pc.TUNNEL_URL = 8000, None
+    pm = cek_pc.pesan_mulai({"hostname": "PC-KU", "os": "Windows 11"}, "192.168.1.5")
+    assert "menyusul" in pm and "belum tersedia" not in pm, pm
+    cek_pc.TUNNEL_URL = "https://baru-cek.trycloudflare.com"
+    pm = cek_pc.pesan_mulai({}, "192.168.1.5")
+    assert "baru-cek.trycloudflare.com" in pm, pm
+    cek_pc.PORT, cek_pc.TUNNEL_URL = port_lama, tun_lama
+
+    # ---- telegram_alamat: kirim hanya saat alamat berubah ----
+    terkirim = []
+    asli_kirim = cek_pc.kirim_telegram
+
+    def kirim_palsu(teks):
+        terkirim.append(teks)
+        return True
+
+    cek_pc.kirim_telegram = kirim_palsu
+    tg_lama = dict(cek_pc.TG)
+    try:
+        cek_pc.TG.update({"token": "t", "chat": "1", "on": True, "siap": True,
+                          "last_key": ("192.168.1.5", None), "last_time": 0.0,
+                          "err_time": 0.0})
+        cek_pc.TUNNEL_URL = "https://baru-cek.trycloudflare.com"
+        cek_pc.telegram_alamat("192.168.1.5")   # kunci berubah -> kirim
+        assert len(terkirim) == 1 and "baru-cek" in terkirim[0], terkirim
+        cek_pc.telegram_alamat("192.168.1.5")   # kunci sama -> jangan dobel
+        assert len(terkirim) == 1, terkirim
+    finally:
+        cek_pc.kirim_telegram = asli_kirim
+        cek_pc.TG.clear()
+        cek_pc.TG.update(tg_lama)
+        cek_pc.TUNNEL_URL = tun_lama
+
+    # ---- umur maksimal cloudflared: 120 hari ----
+    assert cek_pc.CLOUDFLARED_MAKS_UMUR == 120 * 86400.0
+
+    # ---- browser tidak dibuka otomatis lagi ----
+    sumber = open(cek_pc.__file__, encoding="utf-8").read()
+    assert "webbrowser" not in sumber, "pembuka browser harus dihapus"
+    print("Cek fitur v1.4 (telegram cepat, tanpa browser otomatis) lulus.")
+
+
+def tes_v1_3():
+    # ---- analisa 24 jam: pencatatan & ringkasan ----
+    data = cek_pc.analisa_baru()
+    assert data["bucket"] == {} and data["lapor_hari"] == ""
+    now = 999997200                      # jam genap (habis dibagi 3600)
+    assert now % 3600 == 0
+    cek_pc.analisa_catat(data, {"game.exe": {"cpu": 50.0, "mem": 4 * 1024 ** 3},
+                                "chrome.exe": {"cpu": 10.0, "mem": 2 * 1024 ** 3}}, now + 60)
+    cek_pc.analisa_catat(data, {"chrome.exe": {"cpu": 30.0, "mem": 2 * 1024 ** 3}}, now + 120)
+    cek_pc.analisa_catat(data, {"chrome.exe": {"cpu": 20.0, "mem": 3 * 1024 ** 3}}, now + 3700)
+    r = cek_pc.analisa_ringkas(data, now + 7200)
+    assert r["jam"] == 2, r
+    assert r["cpu"][0]["name"] == "game.exe" and r["cpu"][0]["avg"] == 50.0, r["cpu"]
+    krom = [x for x in r["cpu"] if x["name"] == "chrome.exe"][0]
+    assert abs(krom["avg"] - 20.0) < 0.1 and krom["puncak"] == 30.0, krom
+    assert krom["aktif"] == 2 and r["cpu"][0]["aktif"] == 1
+    mem = [x for x in r["ram"] if x["name"] == "chrome.exe"][0]
+    assert abs(mem["avg"] - (7 / 3.0) * 1024 ** 3) < 1024 ** 2, mem
+    # bucket lebih tua dari 24 jam dibuang
+    cek_pc.analisa_bersihkan(data, now + 30 * 3600)
+    assert data["bucket"] == {}
+    # teks laporan memuat nama aplikasi & ukuran terformat
+    teks = cek_pc.analisa_teks(r, "PC-KU")
+    assert "game.exe" in teks and "chrome.exe" in teks and "PC-KU" in teks, teks
+    assert "GB" in teks, teks
+    # fmt_size
+    assert cek_pc.fmt_size(500) == "500 B" and cek_pc.fmt_size(1536) == "1.5 KB"
+    assert cek_pc.fmt_size(2 * 1024 ** 3) == "2.0 GB"
+    print("Cek fitur v1.3 (analisa 24 jam) lulus.")
+
+
+def tes_v1_5():
+    # ---- perbaikan grafik: penampung riwayat CPU/RAM tidak lagi bermasalah ----
+    with tempfile.TemporaryDirectory() as tmp:
+        alamat_lama = {}
+        for nama in ("ANALISA_FILE", "LAPORAN_FILE", "ADDR_FILE", "QR_FILE"):
+            alamat_lama[nama] = getattr(cek_pc, nama)
+            setattr(cek_pc, nama, os.path.join(tmp, nama + ".txt"))
+        try:
+            m = cek_pc.Monitor()
+            # dulu hist_cpu/hist_ram maxlen-nya 0 (bug: grafik tak pernah jalan)
+            assert m.hist_t.maxlen == m.hist_cpu.maxlen == m.hist_ram.maxlen > 0, \
+                (m.hist_t.maxlen, m.hist_cpu.maxlen, m.hist_ram.maxlen)
+            m._tick()
+            assert len(m.hist_t) == len(m.hist_cpu) == len(m.hist_ram) == 1
+            h = m.history()
+            assert h["now"] > 0, h
+            assert len(h["t"]) == len(h["cpu"]) == len(h["ram"]) == 1, h
+        finally:
+            for nama, nilai in alamat_lama.items():
+                setattr(cek_pc, nama, nilai)
+
+    # ---- config_github.txt: dibaca dan dibuatkan contoh bila belum ada ----
+    with tempfile.TemporaryDirectory() as tmp:
+        berkas = os.path.join(tmp, "config_github.txt")
+        with open(berkas, "w", encoding="utf-8") as f:
+            f.write("# contoh\n\nTOKEN = ghp_abc123 \nlain=x\n")
+        cek_pc.GITHUB_FILE = berkas
+        assert cek_pc.baca_config_github() == {"token": "ghp_abc123"}
+        cek_pc.GITHUB_FILE = os.path.join(tmp, "baru.txt")
+        assert cek_pc.baca_config_github() == {}
+        assert os.path.isfile(cek_pc.GITHUB_FILE)
+        with open(cek_pc.GITHUB_FILE, encoding="utf-8") as f:
+            assert "token=" in f.read()
+        cek_pc.GITHUB_FILE = os.path.join(
+            os.path.dirname(os.path.abspath(cek_pc.__file__)), "config_github.txt")
+
+    # ---- urutan sumber pembaruan: repo utama (Qw) dulu, lalu cadangan (CPU) ----
+    urls = cek_pc.url_file("version.txt")
+    assert urls[0].endswith("/gall54p-web/Qw/main/version.txt"), urls
+    assert any("/gall54p-web/CPU/" in u for u in urls[1:]), urls
+    assert all(u.endswith("/version.txt") for u in urls), urls
+
+    # ---- token hanya terkirim ke github, tidak ke layanan lain ----
+    class Tangkap:
+        def __init__(self):
+            self.headers = None
+
+        def open(self, req, timeout=None):
+            self.headers = dict(req.headers)
+
+            class R:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+                def read(self):
+                    return b"1.5"
+
+            return R()
+
+    tangkap = Tangkap()
+    asli_opener = urllib.request.build_opener
+    token_lama = cek_pc.GH["token"]
+    try:
+        cek_pc.GH["token"] = "ghp_rahasia"
+        urllib.request.build_opener = lambda *a, **k: tangkap
+        cek_pc.ambil_teks("https://raw.githubusercontent.com/gall54p-web/Qw/main/version.txt")
+        assert tangkap.headers.get("Authorization") == "Bearer ghp_rahasia", tangkap.headers
+        cek_pc.ambil_teks("https://cdn.jsdelivr.net/gh/gall54p-web/CPU@main/version.txt")
+        assert "Authorization" not in tangkap.headers, tangkap.headers
+    finally:
+        cek_pc.GH["token"] = token_lama
+        urllib.request.build_opener = asli_opener
+    print("Cek fitur v1.5 (grafik + repo privat) lulus.")
+
+
+def main():
+    assert cek_pc.suhu_dari_lhm(DATA) == HARAPAN, cek_pc.suhu_dari_lhm(DATA)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        cek_pc.LHM_CONFIG = os.path.join(tmp, "LibreHardwareMonitor.config")
+        cek_pc.ADDR_FILE = os.path.join(tmp, "alamat_ip.txt")
+        cek_pc.QR_FILE = os.path.join(tmp, "qr.png")
+        cek_pc.ANALISA_FILE = os.path.join(tmp, "analisa_proses.json")
+        cek_pc.LAPORAN_FILE = os.path.join(tmp, "laporan_24jam.txt")
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), LHMPalsu)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        cek_pc.LHM_PORT = server.server_address[1]
+
+        cek_pc.atur_lhm()
+        assert isi_config()["runWebServerMenuItem"] == "true"
+        tersimpan = isi_config()["authenticationPassword"]
+        assert len(tersimpan) == 32
+        cek_pc.atur_lhm()           # dijalankan ulang: sandi tidak boleh berganti
+        assert isi_config()["authenticationPassword"] == tersimpan
+        LHMPalsu.hash_sandi = sha(tersimpan)
+        assert cek_pc.baca_suhu_lhm() == HARAPAN
+
+        # LHM ditutup (menyimpan hash) lalu dibuka lagi: harus tetap terbaca
+        pohon = ET.parse(cek_pc.LHM_CONFIG)
+        for e in pohon.getroot().iter("add"):
+            if e.get("key") == "authenticationPassword":
+                e.set("value", sha(tersimpan))
+        pohon.write(cek_pc.LHM_CONFIG)
+        LHMPalsu.hash_sandi = sha(sha(tersimpan))
+        assert cek_pc.baca_suhu_lhm() == HARAPAN
+
+        server.shutdown()
+        server.server_close()
+        assert cek_pc.baca_suhu_lhm() == []
+
+        # alamat_ip.txt ikut berubah saat IP berubah
+        monitor = cek_pc.Monitor()
+        for ip in ("192.168.1.5", "192.168.1.77", "127.0.0.1"):
+            cek_pc.local_ip = lambda ip=ip: ip
+            monitor.update_address()
+            with open(cek_pc.ADDR_FILE, encoding="utf-8") as f:
+                teks = f.read()
+            assert (ip if ip != "127.0.0.1" else "tidak terhubung") in teks, teks
+            assert monitor.ip == ip
+
+        # v1.3: analisa tersimpan ke file dan bisa dimuat kembali
+        cek_pc.analisa_catat(monitor.analisa,
+                             {"tes.exe": {"cpu": 5.0, "mem": 123456}}, time.time())
+        monitor.simpan_analisa()
+        assert os.path.isfile(cek_pc.ANALISA_FILE)
+        assert os.path.isfile(cek_pc.LAPORAN_FILE)
+        with open(cek_pc.LAPORAN_FILE, encoding="utf-8") as f:
+            assert "tes.exe" in f.read()
+        muat = cek_pc.analisa_buka()
+        assert any("tes.exe" in b for b in muat["bucket"].values()), muat
+
+    tes_v1_2()
+    tes_v1_3()
+    tes_v1_4()
+    tes_v1_5()
+    print("Semua cek lulus.")
+
+
+if __name__ == "__main__":
+    main()

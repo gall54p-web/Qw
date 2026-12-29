@@ -1,0 +1,415 @@
+======================================================================
+  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.5)
+======================================================================
+
+APA INI?
+---------
+Program kecil yang menampilkan kondisi PC Anda (CPU, RAM, disk,
+suhu, jaringan, dan aplikasi paling berat) pada sebuah halaman
+web. Halaman itu bisa dibuka lewat Safari di iPhone, baik saat
+iPhone berada di Wi-Fi yang sama dengan PC, maupun dari mana
+saja lewat internet (mode tunnel).
+
+BARU DI VERSI 1.5
+-----------------
+1. GRAFIK CPU/RAM AKHIRNYA JALAN
+   Grafik "60 menit terakhir" ternyata tidak pernah menggambar
+   sejak versi pertama: data CPU & RAM yang sudah dikumpulkan
+   selalu terbuang karena penampung riwayatnya salah tulis
+   ukuran (nol). Sudah diperbaiki - sekarang garis CPU dan RAM
+   tampil normal, mulai beberapa detik setelah program
+   dinyalakan.
+
+2. GRAFIK TAHAN BEDA JAM
+   Sumbu waktu grafik kini memakai jam PC (bukan jam HP), jadi
+   tampilannya tetap benar walau jam HP dan jam PC berbeda.
+   Kalau ada masalah menggambar, pesannya langsung tampil di
+   kotak grafik - tidak gagal diam-diam lagi.
+
+3. REPO PEMBARUAN BARU (PRIVAT)
+   Sumber pembaruan utama pindah ke repo privat
+   github.com/gall54p-web/Qw, dengan repo cadangan publik
+   github.com/gall54p-web/CPU. Repo privat butuh token sekali
+   isi di config_github.txt - caranya di bagian REPO PRIVAT di
+   bawah. Perintah baru untuk memeriksa hubungan & token:
+       python cek_pc.py --cek-github
+
+BARU DI VERSI 1.4
+-----------------
+1. PESAN TELEGRAM SEGERA
+   Pesan "program aktif" kini dikirim begitu program dinyalakan.
+   Dulu ia menunggu tunnel Cloudflare siap dulu (bisa puluhan
+   detik) sehingga pesan lama sampai di HP. Sekarang pesan
+   pertama berisi alamat lokal terkirim langsung; alamat internet
+   menyusul begitu tunnel siap (pesan kedua).
+
+2. TANPA BROWSER OTOMATIS
+   Browser di PC tidak lagi dibuka otomatis saat program
+   dinyalakan atau dijalankan ulang setelah pembaruan. Dashboard
+   ini memang dipakai dari HP/iPhone, bukan dari PC sendiri.
+
+3. CLOUDFLARED OTOMATIS DISEGARKAN
+   cloudflared (program tunnel Cloudflare) yang tersimpan di
+   folder program diganti versi terbaru otomatis bila sudah
+   lebih tua dari sekitar 120 hari, supaya tunnel tetap cepat
+   dan stabil dibuat.
+
+BARU DI VERSI 1.3
+-----------------
+1. ANALISA 24 JAM
+   Program terus mencatat beban CPU dan RAM tiap aplikasi selama
+   24 jam terakhir. Hasilnya tampil di dashboard (bagian "Analisa
+   24 Jam"), tersimpan di laporan_24jam.txt, dan ringkasannya
+   dikirim ke Telegram sekali sehari (setelah jam 20:00).
+
+BARU DI VERSI 1.2
+-----------------
+1. KIRIM ALAMAT KE TELEGRAM
+   Alamat PC (IP lokal + alamat internet) otomatis dikirim ke
+   bot Telegram Anda setiap program dinyalakan dan setiap kali
+   alamatnya berubah. Tidak perlu lagi membuka alamat_ip.txt.
+
+2. PEMBARUAN OTOMATIS DARI GITHUB
+   Program mengecek repo github.com/gall54p-web/CPU saat
+   dinyalakan dan setiap 6 jam. Bila ada versi baru, ia mengunduh,
+   memasang sendiri, lalu menjalankan ulang dirinya. Anda akan
+   menerima pemberitahuan di Telegram.
+
+
+CARA PAKAI PALING CEPAT
+-----------------------
+0. Kalau versi lama masih berjalan, tutup dulu jendela hitamnya
+   (atau klik dua kali STOP_CEK_PC.bat).
+1. Ekstrak semua file ke satu folder di PC, contoh: C:\CekPC\
+2. Klik dua kali MULAI_CEK_PC.bat
+3. Windows meminta izin untuk LibreHardwareMonitor -> klik YES/YA.
+   Jika ditanya memasang PawnIO -> klik OK.
+   (Keduanya gratis, dipakai untuk membaca suhu.)
+4. Tunggu sampai muncul alamat https://xxxxx.trycloudflare.com dan
+   KODE QR, lalu scan dengan kamera iPhone.
+5. Jendela hitam boleh ditutup (atau tertutup sendiri setelah 60
+   detik). Program TETAP BERJALAN di latar belakang.
+6. Buka Telegram: pesan dari bot berisi alamat PC sudah menunggu.
+
+   Tips biar seperti aplikasi: di Safari iPhone, tekan tombol
+   Bagikan (kotak dengan panah ke atas) -> "Tambahkan ke Layar
+   Utama".
+
+
+SAAT PERTAMA KALI DIJALANKAN
+----------------------------
+MULAI_CEK_PC.bat menyiapkan semuanya otomatis (butuh internet):
+  - Python                : diinstal lewat winget jika belum ada
+  - psutil dan qrcode     : diinstal lewat pip
+  - cloudflared           : program resmi Cloudflare untuk tunnel
+  - LibreHardwareMonitor  : pembaca sensor suhu, gratis, diunduh ke
+                            folder "LibreHardwareMonitor"
+
+Jika muncul "Windows Security Alert / Windows Firewall" untuk
+Python: pilih Izinkan (Allow) pada jaringan Private kalau Anda ingin
+membuka lewat Wi-Fi lokal. Mode internet tidak membutuhkannya.
+
+
+LATAR BELAKANG
+--------------
+- Menghentikan      : klik dua kali STOP_CEK_PC.bat
+- Lihat alamat lagi : klik dua kali MULAI_CEK_PC.bat lagi (tidak
+                      akan membuat program dobel), atau buka
+                      alamat_ip.txt / gambar qr_cek_pc.png,
+                      atau cek pesan Telegram terakhir
+- Catatan program   : cek_pc.log
+- Setelah PC dinyalakan ulang, jalankan lagi MULAI_CEK_PC.bat.
+  Ingin otomatis? Tekan Win+R, ketik  shell:startup  lalu Enter,
+  dan taruh SHORTCUT MULAI_CEK_PC.bat di folder yang terbuka.
+
+
+FILE ALAMAT: alamat_ip.txt
+--------------------------
+Ada di folder program dan diperbarui otomatis (dalam beberapa detik)
+setiap kali alamat IP berubah, selama program berjalan. Contoh:
+
+    Diperbarui    : 2026-12-28 08:00:00
+    IP Lokal      : 192.168.1.5
+    Satu Wi-Fi    : http://192.168.1.5:8000
+    Dari internet : https://xxxxx.trycloudflare.com
+
+"IP Lokal" adalah alamat PC di Wi-Fi/LAN (bukan IP publik).
+Alamat "Dari internet" berubah setiap program dijalankan ulang,
+atau bila tunnel terputus lalu dibuat ulang otomatis. Alamat baru
+langsung tertulis di file ini - dan sejak v1.2 juga dikirim ke
+Telegram.
+(File lama "alamat_tunnel.txt" tidak dipakai lagi, boleh dihapus.)
+
+
+KIRIM ALAMAT KE TELEGRAM (v1.2)
+-------------------------------
+Selain ditulis ke alamat_ip.txt, alamat PC dikirim ke bot Telegram
+Anda setiap kali:
+  - program dinyalakan
+  - IP lokal berubah (misal pindah Wi-Fi / router restart)
+  - alamat internet berubah (tunnel dibuat ulang)
+
+Sejak v1.4, saat program dinyalakan pesan pertama (berisi alamat
+lokal) dikirim SEKETIKA tanpa menunggu tunnel siap; alamat
+internet dikirim menyusul sebagai pesan kedua begitu tunnel siap.
+
+Pengaturannya ada di file config_telegram.txt di folder program:
+
+    token=123456789:AAE....     <- token bot dari @BotFather
+    chat_id=123456789          <- angka ID Telegram Anda
+
+Cara membuat bot (sekali saja, bila belum punya):
+  1. Di Telegram, cari @BotFather -> kirim  /newbot  -> ikuti
+     petunjuknya -> token bot dikirim ke Anda.
+  2. Buka chat bot yang baru dibuat, tekan START / kirim pesan
+     apa saja (hal ini wajib agar bot bisa mengirim ke Anda).
+  3. Untuk mengetahui chat_id Anda, di Command Prompt:
+         python cek_pc.py --telegram-dengar TOKEN
+     lalu kirim pesan ke bot dari Telegram; chat_id Anda
+     ditampilkan di layar.
+  4. Tulis token dan chat_id di config_telegram.txt, lalu simpan.
+  5. Tes koneksi:
+         python cek_pc.py --telegram-test
+     Bila muncul "Terkirim", beres.
+  6. Jalankan ulang program: STOP_CEK_PC.bat lalu MULAI_CEK_PC.bat.
+
+CATATAN KEAMANAN: token adalah kunci bot Anda. Jangan
+membagikannya atau mengunggahnya ke tempat umum (termasuk repo
+GitHub publik). Bila token sampai tersebar, buat yang baru lewat
+@BotFather dengan perintah /revoke, lalu perbarui
+config_telegram.txt. Program ini sengaja TIDAK menyimpan token di
+dalam cek_pc.py agar aman saat file itu diperbarui lewat repo
+publik.
+
+
+PEMBARUAN OTOMATIS DARI GITHUB (v1.2, diperbarui v1.5)
+-------------------------------------------------------
+Program mengecek dua repo berikut saat dinyalakan dan setiap 6
+jam (repo utama dulu, lalu cadangan):
+
+    Utama    : github.com/gall54p-web/Qw      (privat)
+    Cadangan : github.com/gall54p-web/CPU     (publik)
+
+Cara kerjanya:
+  - Nomor versi terbaru ada di file version.txt di repo.
+  - Repo utama yang privat hanya terbaca bila token GitHub sudah
+    diisi di config_github.txt (lihat bagian REPO PRIVAT di
+    bawah). Tanpa token, program otomatis memakai repo cadangan,
+    jadi pembaruan tetap jalan.
+  - Bila versi di repo lebih tinggi dari yang terpasang, program
+    otomatis: (1) mengunduh cek_pc.py terbaru, (2) memeriksa
+    keabsahan filenya, (3) menyimpan cadangan sebagai
+    cek_pc.py.lama, (4) mengganti file lama, lalu (5) menjalankan
+    ulang dirinya tanpa campur tangan Anda.
+  - Anda menerima pemberitahuan di Telegram setiap kali
+    pembaruan dipasang.
+
+Periksa dan pasang pembaruan sekarang tanpa menunggu jadwal:
+    python cek_pc.py --update
+Periksa hubungan ke repo & kebenaran token:
+    python cek_pc.py --cek-github
+Bila program sedang berjalan di latar belakang, ia otomatis
+dinyalakan ulang dengan versi baru.
+
+Bagi pengembang: untuk menerbitkan versi baru, perbarui cek_pc.py
+dan version.txt di repo utama (dan repo cadangan bila dipakai).
+Semua PC yang memakai program ini akan memperbarui dirinya sendiri
+dalam 6 jam berikutnya.
+
+
+REPO PRIVAT & TOKEN GITHUB (v1.5)
+---------------------------------
+Repo utama pembaruan (gall54p-web/Qw) bersifat privat supaya
+kode program tidak bisa dilihat orang lain. Konsekuensinya, PC
+Anda butuh "token" (kunci baca khusus) untuk membacanya. Cukup
+diatur SEKALI:
+
+  1. Di PC, buka config_github.txt di folder program (bila belum
+     ada, jalankan program dulu sebentar lalu hentikan - file
+     contohnya dibuat otomatis).
+  2. Di browser, masuk GitHub -> klik foto profil -> Settings ->
+     paling bawah Developer settings -> Personal access tokens ->
+     Fine-grained tokens -> Generate new token.
+  3. Isi namanya bebas (misal: cekpc-baca). Pada:
+       Repository access : Only select repositories ->
+                           gall54p-web/Qw
+       Permissions       : Contents -> Read-only
+     (Jangan beri izin lain; token ini hanya bisa MEMBACA repo
+     itu saja, tidak bisa mengubah apa pun.)
+  4. Klik Generate token, salin token yang muncul (berawalan
+     ghp_ atau github_pat_).
+  5. Tempel di baris  token=  dalam config_github.txt, simpan.
+  6. Tes:
+         python cek_pc.py --cek-github
+     Bila muncul "Terbaca dari repo utama", selesai.
+
+Catatan:
+  - Token disimpan hanya di PC Anda, tidak pernah ikut terunggah
+    ke repo, dan hanya dikirim ke github.com.
+  - Tanpa token pun program tetap berjalan penuh; hanya sumber
+    pembaruanannya yang memakai repo cadangan publik.
+
+
+ANALISA 24 JAM (v1.3)
+---------------------
+Program mencatat beban CPU dan RAM setiap aplikasi sepanjang waktu,
+lalu merangkum 24 jam terakhir. Hasilnya ada di tiga tempat:
+
+  1. Dashboard         : bagian "Analisa 24 Jam" (diperbarui tiap
+                         1 menit)
+  2. laporan_24jam.txt : file di folder program (diperbarui tiap
+                         5 menit)
+  3. Telegram          : ringkasan harian otomatis, dikirim sekali
+                         sehari setelah jam 20:00. Bila PC mati pada
+                         jam itu, laporan dikirim begitu program
+                         dinyalakan lagi.
+
+Untuk tiap aplikasi ditampilkan:
+  - rata-rata beban CPU selama aplikasi itu berjalan (mis. rata 12%)
+  - beban puncaknya (mis. puncak 45%) dan berapa jam ia tercatat
+  - rata-rata dan puncak pemakaian RAM (mis. rata 1.4 GB)
+
+Catatan:
+  - Data mentah disimpan di analisa_proses.json; file itu aman
+    dihapus bila ingin mengulang pengumpulan dari nol.
+  - Data tidak hilang saat program di-restart, PC dimatikan,
+    ataupun saat pembaruan otomatis dipasang.
+  - Analisa makin lengkap makin lama program berjalan; maksimalnya
+    mencakup 24 jam ke belakang.
+
+
+DUA MODE
+--------
+1. MODE INTERNET (default dari MULAI_CEK_PC.bat)
+   Bisa dibuka dari mana saja selama PC menyala dan terhubung
+   internet. Di Wi-Fi yang sama, alamat "Satu Wi-Fi" juga berfungsi.
+
+2. MODE LOKAL SAJA (tanpa internet)
+   Jalankan STOP_CEK_PC.bat dulu, lalu di Command Prompt:
+        python cek_pc.py --background
+
+
+INFO YANG DITAMPILKAN
+---------------------
+- CPU        : pemakaian total, per-kernel, frekuensi GHz
+- RAM        : terpakai / total, swap
+- Penyimpanan: tiap partisi C:, D:, dst. dengan indikator warna
+               (kuning di atas 60%, merah di atas 85%)
+- Suhu       : CPU, GPU, SSD, motherboard (yang punya sensor)
+- Jaringan   : nama PC, IP, lama menyala, kecepatan unduh &
+               unggah real-time
+- Grafik     : tren CPU dan RAM 60 menit terakhir
+- Proses     : 10 aplikasi/proses paling berat saat ini
+- Analisa 24 jam: aplikasi paling memberatkan CPU & RAM
+                   sepanjang hari (rata-rata dan puncak)
+
+
+CATATAN SUHU
+------------
+- Suhu dibaca dari LibreHardwareMonitor 0.9.6, yang dipasang dan
+  diatur otomatis. Ia berjalan sebagai ikon kecil di pojok kanan
+  bawah (system tray) dan diberi kata sandi otomatis.
+- Butuh izin administrator, jadi setelah PC dinyalakan ulang
+  Windows akan bertanya lagi. Supaya tidak: buka LibreHardwareMonitor
+  dari ikon tray, menu Options -> Run On Windows Startup.
+- STOP_CEK_PC.bat tidak menutupnya. Untuk menutup: klik kanan
+  ikonnya -> Exit.
+- Suhu diperbarui tiap 30 detik. Tidak semua laptop/PC membuka semua
+  sensornya.
+
+
+MENAMBAH KEAMANAN PIN (DISARANKAN)
+----------------------------------
+Karena sekarang program berjalan terus, sebaiknya pakai PIN. Buka
+MULAI_CEK_PC.bat dengan Notepad, cari baris:
+    "%PY%" cek_pc.py --background --internet
+ubah menjadi (ganti 123456 dengan PIN Anda):
+    "%PY%" cek_pc.py --background --internet --pin 123456
+Simpan, jalankan STOP_CEK_PC.bat, lalu MULAI_CEK_PC.bat lagi.
+
+
+MASALAH UMUM
+------------
+[X] "Python was not found"
+    Instal manual dari https://www.python.org/downloads/ dan
+    CENTANG "Add python.exe to PATH" saat instal.
+
+[X] Windows memblokir cloudflared (layar biru SmartScreen)
+    Klik "More info / Info selengkapnya" lalu "Run anyway /
+    Tetap jalankan". cloudflared adalah program resmi Cloudflare.
+
+[X] Suhu tidak muncul
+    Pastikan ikon LibreHardwareMonitor ada di tray. Kalau tidak,
+    jalankan MULAI_CEK_PC.bat lagi dan klik YES. Kalau suhu CPU saja
+    yang kosong, PawnIO belum terpasang: tutup LibreHardwareMonitor,
+    jalankan MULAI lagi, klik OK saat ditanya PawnIO.
+    Kalau Anda memakai LibreHardwareMonitor pasangan sendiri,
+    nyalakan Options -> Remote Web Server -> Run.
+
+[X] Tunnel gagal / alamat trycloudflare tidak muncul
+    Pastikan internet aktif. Program mencoba lagi otomatis; cek
+    alamat_ip.txt beberapa menit kemudian, rinciannya di cek_pc.log.
+    Beberapa jaringan kantor memblokir tunnel - pakai mode lokal.
+
+[X] Alamat internet tidak bisa dibuka padahal program berjalan
+    Jalankan STOP_CEK_PC.bat lalu MULAI_CEK_PC.bat.
+
+[X] Port 8000 sedang dipakai
+    Di MULAI_CEK_PC.bat tambahkan  --port 8080  pada baris yang sama
+    dengan --background.
+
+[X] Grafik kosong / tidak menggambar (masalah versi lama)
+    Ini bug lama yang sudah diperbaiki di v1.5. Pastikan program
+    yang berjalan sudah v1.5 atau lebih baru; jalankan
+        python cek_pc.py --update
+    lalu STOP_CEK_PC.bat dan MULAI_CEK_PC.bat lagi. Grafik mulai
+    terisi beberapa detik setelah program menyala; garis penuh
+    terbentuk dalam 60 menit. Kalau kotak grafik menulis "Grafik
+    error: ...", catat isi pesan itu dan laporkan ke pengembang.
+
+[X] Alamat internet terus berubah
+    Itu sifat tunnel gratis. Ingin alamat tetap? Perlu akun
+    Cloudflare gratis + konfigurasi "named tunnel" (lanjutan,
+    lihat panduan Cloudflare Zero Trust).
+
+[X] Pesan Telegram tidak masuk
+    - Pastikan token & chat_id terisi benar di config_telegram.txt
+      (tanpa spasi tambahan, tanpa tanda kutip).
+    - Tes koneksi:  python cek_pc.py --telegram-test
+    - Pastikan internet PC aktif. Beberapa jaringan kantor
+      memblokir Telegram; program tetap berjalan normal, hanya
+      pesannya yang tidak terkirim (dicoba lagi otomatis).
+    - Sudah pernah tekan START / kirim pesan ke bot Anda? Bot
+      tidak bisa mengirim bila Anda belum pernah memulai chat.
+
+[X] Analisa 24 jam kosong
+    Analisa mulai terisi beberapa menit setelah program berjalan.
+    Data 24 jam penuh tercapai bila program/PC menyala cukup lama;
+    selama itu, ringkasan memakai data yang sudah terkumpul.
+
+[X] Pembaruan otomatis gagal
+    - Butuh internet aktif; program mencoba lagi 6 jam kemudian.
+    - Rinciannya ada di cek_pc.log.
+    - Versi lama tetap aman: cadangannya ada di cek_pc.py.lama.
+      Mengembalikan versi lama: hapus cek_pc.py, lalu ganti nama
+      cek_pc.py.lama menjadi cek_pc.py.
+
+
+PRIVASI
+-------
+Dashboard ini TIDAK mengirim data PC Anda ke pihak mana pun;
+data hanya mengalir lewat jalur terenkripsi Cloudflare menuju
+perangkat yang membuka alamatnya. Sejak v1.2, alamat PC (IP lokal
+dan alamat internet) juga dikirim ke server Telegram agar bisa
+diteruskan ke bot Anda - data lain (CPU, RAM, proses, dsb.) tetap
+tidak pernah keluar dari jaringan Anda. Ingat: siapa pun yang
+mengetahui alamat dapat melihat kondisi PC Anda. Gunakan PIN,
+jangan membagikan alamatnya, dan jalankan STOP bila tidak dipakai.
+
+
+UNTUK PENGECEKAN (boleh diabaikan)
+----------------------------------
+    python test_cek_pc.py
+Memeriksa bagian pembacaan suhu, file alamat, pengaturan
+Telegram, analisa 24 jam, perbaikan grafik, urutan repo
+pembaruan, dan pembandingan versi.
