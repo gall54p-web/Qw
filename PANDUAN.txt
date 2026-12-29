@@ -1,5 +1,5 @@
 ======================================================================
-  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.6)
+  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.7)
 ======================================================================
 
 APA INI?
@@ -9,6 +9,30 @@ suhu, jaringan, dan aplikasi paling berat) pada sebuah halaman
 web. Halaman itu bisa dibuka lewat Safari di iPhone, baik saat
 iPhone berada di Wi-Fi yang sama dengan PC, maupun dari mana
 saja lewat internet (mode tunnel).
+
+BARU DI VERSI 1.7
+-----------------
+1. GRAFIK 24 JAM
+   Grafik CPU/RAM kini menampilkan 24 JAM terakhir; satu titik
+   mewakili rata-rata satu menit. Ada tombol kecil di kotak grafik
+   untuk berganti tampilan 24 jam <-> 60 menit; pilihan terakhir
+   diingat di HP Anda. Tampilan 60 menit tetap rinci seperti biasa
+   (satu titik tiap 5 detik). Garis 24 jam penuh terbentuk setelah
+   program berjalan tanpa henti selama 24 jam; selama itu di
+   tampilan 24 jam tertulis kecil "mengumpulkan data 24 jam...".
+
+2. SUHU LEBIH TANGGUH DI WINDOWS 10
+   Penyebab suhu mati yang paling umum kini ditangani sendiri:
+   - Windows 10 yang belum pernah di-update sering belum punya
+     .NET Framework 4.7.2 (syarat LibreHardwareMonitor 0.9.6).
+     Program memeriksa lebih dulu dan memberi tahu persis begitu,
+     lengkap dengan tautan pasangnya - tidak gagal diam-diam lagi.
+   - LibreHardwareMonitor yang mati atau pengaturannya berantakan
+     dinyalakan/dibenarkan ulang otomatis (maksimal 3 kali per
+     sesi; bila perlu tetap muncul jendela izin Windows - klik YES).
+   - Kotak Suhu kini menuliskan penyebab yang sebenarnya (misalnya
+     "aktif tapi belum ada sensor yang terbaca"), jadi jelas apa
+     yang harus dilakukan. Rinciannya di bagian MASALAH UMUM.
 
 BARU DI VERSI 1.6
 -----------------
@@ -317,7 +341,8 @@ INFO YANG DITAMPILKAN
 - Suhu       : CPU, GPU, SSD, motherboard (yang punya sensor)
 - Jaringan   : nama PC, IP, lama menyala, kecepatan unduh &
                unggah real-time
-- Grafik     : tren CPU dan RAM 60 menit terakhir
+- Grafik     : tren CPU dan RAM 24 jam terakhir (bisa diperinci
+               60 menit; satu titik 24 jam = rata-rata per menit)
 - Proses     : 10 aplikasi/proses paling berat saat ini
 - Analisa 24 jam: aplikasi paling memberatkan CPU & RAM
                    sepanjang hari (rata-rata dan puncak)
@@ -328,6 +353,12 @@ CATATAN SUHU
 - Suhu dibaca dari LibreHardwareMonitor 0.9.6, yang dipasang dan
   diatur otomatis. Ia berjalan sebagai ikon kecil di pojok kanan
   bawah (system tray) dan diberi kata sandi otomatis.
+- LibreHardwareMonitor 0.9.6 butuh .NET Framework 4.7.2 atau lebih
+  baru (sudah ada di Windows 10 yang pernah di-update & Windows 11).
+  Di Windows 10 yang sangat lama program akan memberi tahu dan
+  memberi tautannya; pasang dulu, gratis:
+  https://dotnet.microsoft.com/download/dotnet-framework/net472
+  (pilih yang "Runtime", bukan Developer Pack).
 - Butuh izin administrator, jadi setelah PC dinyalakan ulang
   Windows akan bertanya lagi. Supaya tidak: buka LibreHardwareMonitor
   dari ikon tray, menu Options -> Run On Windows Startup.
@@ -358,12 +389,25 @@ MASALAH UMUM
     Tetap jalankan". cloudflared adalah program resmi Cloudflare.
 
 [X] Suhu tidak muncul
-    Pastikan ikon LibreHardwareMonitor ada di tray. Kalau tidak,
-    jalankan MULAI_CEK_PC.bat lagi dan klik YES. Kalau suhu CPU saja
-    yang kosong, PawnIO belum terpasang: tutup LibreHardwareMonitor,
-    jalankan MULAI lagi, klik OK saat ditanya PawnIO.
-    Kalau Anda memakai LibreHardwareMonitor pasangan sendiri,
-    nyalakan Options -> Remote Web Server -> Run.
+    Sejak v1.7 program mencoba memulihkan sendiri dan kotak Suhu
+    menuliskan penyebab yang sebenarnya. Baca dulu pesan itu:
+    - "butuh .NET Framework 4.7.2" -> pasang dulu dari
+      dotnet.microsoft.com (gratis, pilih Runtime), lalu jalankan
+      MULAI_CEK_PC.bat lagi.
+    - "aktif tapi belum ada sensor yang terbaca" -> bila diminta
+      memasang PawnIO klik OK lalu tunggu 1-2 menit; bila tetap
+      kosong, periksa antivirus (kadang memblokir driver pembaca
+      suhu) lalu jalankan MULAI_CEK_PC.bat lagi.
+    - "sedang dinyalakan" -> klik YES pada jendela izin Windows
+      bila muncul; suhu menyusul 1-2 menit setelah itu.
+    Kalau tetap tidak muncul juga:
+    - Pastikan ikon LibreHardwareMonitor ada di tray. Kalau tidak,
+      jalankan MULAI_CEK_PC.bat lagi dan klik YES.
+    - Kalau suhu CPU saja yang kosong: PawnIO belum terpasang -
+      tutup LibreHardwareMonitor, jalankan MULAI lagi, klik OK saat
+      ditanya PawnIO.
+    - Kalau Anda memakai LibreHardwareMonitor pasangan sendiri,
+      nyalakan Options -> Remote Web Server -> Run.
 
 [X] Tunnel gagal / alamat trycloudflare tidak muncul
     Pastikan internet aktif. Program mencoba lagi otomatis; cek
@@ -387,9 +431,12 @@ MASALAH UMUM
     yang berjalan sudah v1.5 atau lebih baru; jalankan
         python cek_pc.py --update
     lalu STOP_CEK_PC.bat dan MULAI_CEK_PC.bat lagi. Grafik mulai
-    terisi beberapa detik setelah program menyala; garis penuh
-    terbentuk dalam 60 menit. Kalau kotak grafik menulis "Grafik
-    error: ...", catat isi pesan itu dan laporkan ke pengembang.
+    terisi beberapa detik setelah program menyala. Tampilan 60
+    menit terisi penuh dalam 60 menit; tampilan 24 jam terisi
+    penuh setelah 24 jam program berjalan (selama itu ada tulisan
+    kecil "mengumpulkan data 24 jam..."). Kalau kotak grafik
+    menulis "Grafik error: ...", catat isi pesan itu dan laporkan
+    ke pengembang.
 
 [X] Alamat internet terus berubah
     Itu sifat tunnel gratis. Ingin alamat tetap? Perlu akun
