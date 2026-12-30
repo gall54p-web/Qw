@@ -5,6 +5,19 @@ jaringan, proses terberat) langsung dari browser HP/iPhone -
 lewat Wi-Fi lokal maupun dari mana saja lewat internet
 (tunnel Cloudflare gratis).
 
+v1.8 - perbaikan "bot Telegram diam di satu PC, suhu mati di PC
+lain": config_telegram.txt kini terbaca benar apa pun format
+simpanan Notepadnya (UTF-8 BOM / Unicode dulu membuat token tidak
+ketemu sehingga bot diam total); config yang diisi SETELAH program
+jalan langsung aktif tanpa restart (dibaca ulang tiap 15 detik);
+PC yang internetnya lewat proxy tetap bisa kirim (fallback ke
+pengaturan proxy Windows); baris "Telegram" di dashboard dan
+alamat_ip.txt menuliskan keadaan sebenarnya (terkirim / belum
+diisi / gagal + sebabnya); sensor suhu tidak lagi mati karena
+port 8085 dipakai program lain (pindah port otomatis) atau karena
+LibreHardwareMonitor lama tidak bisa ditutup (tetap dijalankan
+ulang); percobaan sensor tidak berhenti di 3 kali (tiap ±1 jam).
+
 Fitur utama:
 - Dashboard web ringan, tampilan disesuaikan untuk layar HP
 - CPU (total + per kernel), RAM, disk, suhu CPU/GPU/SSD, jaringan
@@ -19,7 +32,10 @@ Fitur utama:
   sejak v1.4 pesan pertama dikirim SEGERA (tidak menunggu tunnel
   Cloudflare siap), alamat internet menyusul begitu siap; sejak
   v1.7.1 pesan yang gagal (internet belum siap saat PC menyala)
-  dicoba lagi otomatis tiap 30 detik sampai terkirim
+  dicoba lagi otomatis tiap 30 detik sampai terkirim; sejak v1.8
+  config terbaca ulang tanpa restart, format simpanan Notepad apa
+  pun terbaca, PC lewat proxy tetap bisa kirim, dan keadaan
+  Telegram (terkirim/gagal + sebabnya) tampil di dashboard
 - Browser di PC tidak dibuka otomatis saat program dinyalakan /
   dijalankan ulang setelah pembaruan (v1.4) - dashboard dipakai dari HP
 - cloudflared (tunnel Cloudflare) otomatis diganti versi terbaru
@@ -41,7 +57,10 @@ Fitur utama:
   sensor yang gagal karena internet belum siap diulang otomatis
   tiap beberapa menit sampai berhasil, dan pemeriksaan .NET dibaca
   langsung dari registry Windows (instan, tidak bisa kehabisan
-  waktu seperti cara PowerShell lama)
+  waktu seperti cara PowerShell lama). Sejak v1.8: port sensor
+  pindah otomatis bila 8085 dipakai program lain; LHM lama yang
+  tidak bisa ditutup tetap digantikan instance baru; percobaan
+  menyalakan sensor tidak berhenti di 3 kali (tiap ±1 jam)
 - Analisa 24 jam: aplikasi apa yang paling memberatkan CPU & RAM
   (dashboard, laporan_24jam.txt, ringkasan harian ke Telegram)
 

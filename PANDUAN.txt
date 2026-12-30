@@ -1,5 +1,5 @@
 ======================================================================
-  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.7.1)
+  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.8)
 ======================================================================
 
 APA INI?
@@ -9,6 +9,54 @@ suhu, jaringan, dan aplikasi paling berat) pada sebuah halaman
 web. Halaman itu bisa dibuka lewat Safari di iPhone, baik saat
 iPhone berada di Wi-Fi yang sama dengan PC, maupun dari mana
 saja lewat internet (mode tunnel).
+
+BARU DI VERSI 1.8  (perbaikan: bot Telegram diam di satu PC, suhu mati di PC lain)
+----------------------------------------------------------------------------------
+1. CONFIG TELEGRAM APA PUN FORMAT SIMPANANNYA TERBACA
+   Notepad bisa menyimpan file sebagai "UTF-8 with BOM" atau
+   "Unicode" (UTF-16). Pada versi lama, config_telegram.txt yang
+   disimpan begitu membuat token & chat_id tidak terbaca - bot
+   Telegram diam total tanpa pesan error apa pun. Sekarang semua
+   format simpanan Notepad terbaca benar.
+
+2. BOT LANGSUNG AKTIF TANPA RESTART
+   Dulu token/chat_id hanya dibaca sekali saat program menyala;
+   bila config_telegram.txt diisi SETELAH program jalan, bot tetap
+   diam sampai program dijalankan ulang (banyak yang tidak tahu).
+   Sekarang perubahan config terbaca otomatis dalam ±15 detik -
+   begitu disimpan, bot langsung berkirim.
+
+3. PC YANG INTERNETNYA LEWAT PROXY
+   Bila PC ini internetnya lewat proxy, pengiriman ke Telegram
+   kini dicoba juga lewat pengaturan proxy Windows setelah
+   koneksi langsung gagal (dulu langsung menyerah, padahal PC
+   lain di jaringan yang sama bisa).
+
+4. STATUS TELEGRAM TERLIHAT JELAS
+   Ada baris "Telegram" di dashboard (kartu Jaringan) dan di
+   alamat_ip.txt yang menuliskan keadaan sebenarnya: "terkirim",
+   "belum diisi", atau "gagal kirim: <sebabnya>" - misalnya
+   "HTTP Error 401" berarti token salah, "tidak ada rute ke
+   internet" berarti internet PC belum siap. Jadi bot yang diam
+   tidak perlu bingung lagi penyebabnya.
+
+5. SUHU MATI KARENA PORT 8085 DIPAKAI PROGRAM LAIN
+   Web server sensor suhu (LibreHardwareMonitor) otomatis pindah
+   ke port bebas berikutnya bila 8085 dipakai program lain - dulu
+   suhu mati diam-diam tanpa penjelasan.
+
+6. LIBREHARDWAREMONITOR YANG TIDAK BISA DITUTUP OTOMATIS
+   Bila sensor perlu dinyalakan ulang tapi salinan lamanya berjalan
+   sebagai administrator (tidak bisa dihentikan program ini),
+   sekarang pengaturannya tetap diperbaiki dan instance baru tetap
+   dijalankan; kotak Suhu menjelaskan cara menutup yang lama bila
+   perlu (klik kanan ikon di system tray -> Exit).
+
+7. PENCOBAAN SUHU TIDAK BERHENTI DI 3 KALI
+   Bila jendela izin Windows tadi terlewat/klik NO, sensor dicoba
+   nyalakan lagi otomatis setiap ±1 jam tanpa me-restart program.
+   Bila .NET Framework terlalu lama, halaman unduhnya dibuka
+   otomatis saat MULAI_CEK_PC.bat dijalankan.
 
 BARU DI VERSI 1.7.1  (perbaikan untuk PC yang internetnya lama siap)
 ------------------------------------------------------------------
@@ -247,7 +295,21 @@ Cara membuat bot (sekali saja, bila belum punya):
   5. Tes koneksi:
          python cek_pc.py --telegram-test
      Bila muncul "Terkirim", beres.
-  6. Jalankan ulang program: STOP_CEK_PC.bat lalu MULAI_CEK_PC.bat.
+
+Sejak v1.8, langkah 6 TIDAK PERLU lagi: begitu config_telegram.txt
+disimpan, program yang sedang jalan membacanya sendiri dalam ±15
+detik dan bot langsung berkirim (pesan "program aktif" muncul di
+Telegram sebagai tanda). Format simpanan Notepad apa pun (ANSI,
+UTF-8, UTF-8 with BOM, Unicode) kini terbaca benar.
+
+BILA BOT TETAP DIAM: buka dashboard dari HP, lihat baris
+"Telegram" di kartu Jaringan (atau baris Telegram di
+alamat_ip.txt). Keterangannya jujur:
+  - "nonaktif - isi token & chat_id ..."  -> config belum diisi
+  - "aktif - gagal kirim: HTTP Error 401" -> token salah
+  - "aktif - gagal kirim: ..."            -> baca sebabnya;
+    bila soal koneksi, program terus mencoba tiap 30 detik
+    sampai terkirim.
 
 CATATAN KEAMANAN: token adalah kunci bot Anda. Jangan
 membagikannya atau mengunggahnya ke tempat umum (termasuk repo
@@ -425,8 +487,9 @@ MASALAH UMUM
     Sejak v1.7 program mencoba memulihkan sendiri dan kotak Suhu
     menuliskan penyebab yang sebenarnya. Baca dulu pesan itu:
     - "butuh .NET Framework 4.7.2" -> pasang dulu dari
-      dotnet.microsoft.com (gratis, pilih Runtime), lalu jalankan
-      MULAI_CEK_PC.bat lagi.
+      dotnet.microsoft.com (gratis, pilih Runtime; sejak v1.8
+      halamannya dibuka otomatis saat MULAI_CEK_PC.bat dijalankan),
+      lalu jalankan MULAI_CEK_PC.bat lagi.
     - "file sensor belum bisa diunduh - internet belum siap"
       (v1.7.1) -> tidak perlu apa-apa: program mengulang unduhannya
       sendiri tiap beberapa menit dan menyalakan sensor begitu file
@@ -435,16 +498,28 @@ MASALAH UMUM
       kemudian.
     - "aktif tapi belum ada sensor yang terbaca" -> bila diminta
       memasang PawnIO klik OK lalu tunggu 1-2 menit; bila tetap
-      kosong, periksa antivirus (kadang memblokir driver pembaca
-      suhu) lalu jalankan MULAI_CEK_PC.bat lagi.
+      kosong, periksa antivirus dan Isolasi Inti / Core Isolation
+      di Windows Security (kadang memblokir driver pembaca suhu)
+      lalu jalankan MULAI_CEK_PC.bat lagi.
     - "sedang dinyalakan" -> klik YES pada jendela izin Windows
-      bila muncul; suhu menyusul 1-2 menit setelah itu.
+      bila muncul; suhu menyusul 1-2 menit setelah itu. Bila jendela
+      izinnya terlewat/klik NO, tidak apa-apa: sejak v1.8 sensor
+      dicoba nyalakan lagi otomatis setiap ±1 jam.
+    - "tidak bisa dinyalakan ulang otomatis" / "pengaturannya tidak
+      cocok" (v1.8) -> klik panah di pojok kanan bawah layar, klik
+      kanan ikon LibreHardwareMonitor, pilih Exit, lalu jalankan
+      MULAI_CEK_PC.bat lagi.
     Kalau tetap tidak muncul juga:
     - Pastikan ikon LibreHardwareMonitor ada di tray. Kalau tidak,
       jalankan MULAI_CEK_PC.bat lagi dan klik YES.
     - Kalau suhu CPU saja yang kosong: PawnIO belum terpasang -
       tutup LibreHardwareMonitor, jalankan MULAI lagi, klik OK saat
       ditanya PawnIO.
+    - Bila ada program lain yang memakai port 8085: sejak v1.8
+      program otomatis memakai port lain, tapi salinan
+      LibreHardwareMonitor yang lama perlu ditutup dulu (klik
+      kanan ikonnya -> Exit) sebelum MULAI_CEK_PC.bat dijalankan
+      lagi.
     - Kalau Anda memakai LibreHardwareMonitor pasangan sendiri,
       nyalakan Options -> Remote Web Server -> Run.
 

@@ -117,7 +117,8 @@ def tes_v1_2():
 def tes_v1_4():
     # ---- pesan mulai: internet "menyusul", bukan "belum tersedia" ----
     port_lama, tun_lama = cek_pc.PORT, cek_pc.TUNNEL_URL
-    cek_pc.PORT, cek_pc.TUNNEL_URL = 8000, None
+    cek_pc.PORT = 8000
+    cek_pc.TUNNEL_URL = None
     pm = cek_pc.pesan_mulai({"hostname": "PC-KU", "os": "Windows 11"}, "192.168.1.5")
     assert "menyusul" in pm and "belum tersedia" not in pm, pm
     cek_pc.TUNNEL_URL = "https://baru-cek.trycloudflare.com"
@@ -125,7 +126,8 @@ def tes_v1_4():
     assert "baru-cek.trycloudflare.com" in pm, pm
     cek_pc.PORT, cek_pc.TUNNEL_URL = port_lama, tun_lama
 
-    # ---- telegram_alamat: kirim hanya saat alamat berubah ----
+    # ---- telegram: kirim hanya saat alamat berubah (lewat telegram_loop,
+    #      sejak v1.8 pengiriman tidak lagi dari thread monitor) ----
     terkirim = []
     asli_kirim = cek_pc.kirim_telegram
 
@@ -138,11 +140,14 @@ def tes_v1_4():
     try:
         cek_pc.TG.update({"token": "t", "chat": "1", "on": True, "siap": True,
                           "last_key": ("192.168.1.5", None), "last_time": 0.0,
-                          "err_time": 0.0})
+                          "err_time": 0.0, "mulai_terkirim": True,
+                          "kirim_ip": "192.168.1.5", "kirim_key": None})
         cek_pc.TUNNEL_URL = "https://baru-cek.trycloudflare.com"
-        cek_pc.telegram_alamat("192.168.1.5")   # kunci berubah -> kirim
+        cek_pc.telegram_alamat("192.168.1.5")       # catat alamat baru
+        assert cek_pc.TG["kirim_key"] == ("192.168.1.5", cek_pc.TUNNEL_URL)
+        cek_pc.telegram_kirim_pesanan()             # kunci berubah -> kirim
         assert len(terkirim) == 1 and "baru-cek" in terkirim[0], terkirim
-        cek_pc.telegram_alamat("192.168.1.5")   # kunci sama -> jangan dobel
+        cek_pc.telegram_kirim_pesanan()             # kunci sama -> jangan dobel
         assert len(terkirim) == 1, terkirim
     finally:
         cek_pc.kirim_telegram = asli_kirim
@@ -380,43 +385,63 @@ def tes_v1_7():
 def tes_v1_7_1():
     """Perbaikan untuk PC yang internetnya lama siapnya (v1.7.1)."""
     import collections
-    assert cek_pc.__version__ == "1.7.1", cek_pc.__version__
+    assert cek_pc.versi_tuple(cek_pc.__version__) >= (1, 8), cek_pc.__version__
 
     # ---- 1) alamat IP tetap dicoba dikirim ke Telegram walau IP tidak
     #         berubah sama sekali (dulu: pesan yang gagal saat menyala tidak
-    #         pernah dicoba lagi -> bot tidak pernah memberi alamat IP) ----
+    #         pernah dicoba lagi -> bot tidak pernah memberi alamat IP).
+    #         Sejak v1.8 pengirimannya dikerjakan telegram_loop; monitor
+    #         hanya mencatat alamat yang harus sampai. ----
     panggilan = {"n": 0, "internet": False}
+    pesan_terkirim = []
     asli_kirim = cek_pc.kirim_telegram
     asli_TG = dict(cek_pc.TG)
     asli_local_ip = cek_pc.local_ip
-    cek_pc.kirim_telegram = lambda teks: (panggilan.__setitem__("n", panggilan["n"] + 1)
-                                          and False) or panggilan["internet"]
+
+    def kirim_palsu(teks):
+        panggilan["n"] += 1
+        pesan_terkirim.append(teks)
+        return panggilan["internet"]
+
+    cek_pc.kirim_telegram = kirim_palsu
     try:
         with tempfile.TemporaryDirectory() as tmp:
             cek_pc.ADDR_FILE = os.path.join(tmp, "alamat_ip.txt")
             cek_pc.QR_FILE = os.path.join(tmp, "qr.png")
             cek_pc.TG.update(on=True, siap=True, token="x", chat="123",
-                             last_key=None, last_time=0.0, err_time=0.0)
+                             last_key=None, last_time=0.0, err_time=0.0,
+                             mulai_terkirim=False, kirim_ip=None, kirim_key=None)
             cek_pc.local_ip = lambda: "192.168.1.5"   # IP TIDAK berubah-ubah
             m = cek_pc.Monitor()
-            m.update_address()                 # internet belum siap: gagal
+            m.update_address()                 # catat alamat; belum ada kirim
+            assert cek_pc.TG["kirim_key"] == ("192.168.1.5", None), cek_pc.TG
+            assert panggilan["n"] == 0, panggilan
+            cek_pc.telegram_kirim_pesanan()    # pesan pertama: internet belum siap
             assert panggilan["n"] == 1, panggilan
-            m.update_address()                 # masih dalam jeda 30 detik
+            cek_pc.telegram_kirim_pesanan()    # masih dalam jeda 30 detik
             assert panggilan["n"] == 1, panggilan
             cek_pc.TG["last_time"] = 0.0       # 30 detik telah lewat
-            m.update_address()                 # v1.7 berhenti di sini; v1.7.1 coba lagi
+            cek_pc.telegram_kirim_pesanan()    # v1.7 berhenti di sini; dicoba lagi
             assert panggilan["n"] == 2, panggilan
             panggilan["internet"] = True       # internet akhirnya siap
             cek_pc.TG["last_time"] = 0.0
-            m.update_address()
+            cek_pc.telegram_kirim_pesanan()
             assert panggilan["n"] == 3, panggilan
+            assert cek_pc.TG["mulai_terkirim"], cek_pc.TG
             assert cek_pc.TG["last_key"] == ("192.168.1.5", None), cek_pc.TG
             cek_pc.TG["last_time"] = 0.0
-            m.update_address()                 # sudah terkirim: tidak mengirim lagi
+            cek_pc.telegram_kirim_pesanan()    # sudah terkirim: tidak mengirim lagi
             assert panggilan["n"] == 3, panggilan
+            # alamat internet akhirnya siap (tunnel jalan) -> kabari lagi
+            cek_pc.TUNNEL_URL = "https://baru-cek.trycloudflare.com"
+            m.update_address()
+            cek_pc.TG["last_time"] = 0.0
+            cek_pc.telegram_kirim_pesanan()
+            assert panggilan["n"] == 4 and "baru-cek" in pesan_terkirim[-1], pesan_terkirim
     finally:
         cek_pc.kirim_telegram = asli_kirim
         cek_pc.local_ip = asli_local_ip
+        cek_pc.TUNNEL_URL = None
         cek_pc.TG.clear(); cek_pc.TG.update(asli_TG)
 
     # ---- 2) IP lokal tetap diketahui walau rute internet belum ada
@@ -507,6 +532,232 @@ def tes_v1_7_1():
     print("Cek fitur v1.7.1 (IP pasti terkirim + sensor suhu tangguh) lulus.")
 
 
+def tes_v1_8():
+    """v1.8: bot Telegram diam di satu PC, suhu mati di PC lain."""
+    assert cek_pc.__version__ == "1.8", cek_pc.__version__
+
+    # ---- 1) config_telegram.txt hasil simpanan Notepad apa pun terbaca:
+    #         UTF-8 with BOM dan "Unicode" (UTF-16) dulu membuat token
+    #         tidak ketemu -> bot diam total tanpa pesan error ----
+    with tempfile.TemporaryDirectory() as tmp:
+        asli_tg_file = cek_pc.TELEGRAM_FILE
+        asli_gh_file = cek_pc.GITHUB_FILE
+        try:
+            berkas = os.path.join(tmp, "config_telegram.txt")
+            with open(berkas, "wb") as f:          # UTF-8 with BOM
+                f.write("\ufeff# catatan\nTOKEN=abc123\nchat_id=194\n".encode("utf-8"))
+            cek_pc.TELEGRAM_FILE = berkas
+            cfg = cek_pc.baca_config_telegram()
+            assert cfg.get("token") == "abc123" and cfg.get("chat_id") == "194", cfg
+
+            with open(berkas, "wb") as f:          # "Unicode" = UTF-16 LE
+                f.write("# catatan\nTOKEN=abc123\nchat_id=194\n".encode("utf-16"))
+            cfg = cek_pc.baca_config_telegram()
+            assert cfg.get("token") == "abc123" and cfg.get("chat_id") == "194", cfg
+
+            with open(berkas, "wb") as f:          # ANSI
+                f.write(b"token=abc123\r\nchat_id=194\r\n")
+            cfg = cek_pc.baca_config_telegram()
+            assert cfg.get("token") == "abc123" and cfg.get("chat_id") == "194", cfg
+
+            ghp = os.path.join(tmp, "config_github.txt")
+            with open(ghp, "wb") as f:             # BOM juga di config github
+                f.write("\ufefftoken=ghp_x1\n".encode("utf-8"))
+            cek_pc.GITHUB_FILE = ghp
+            assert cek_pc.baca_config_github() == {"token": "ghp_x1"}
+        finally:
+            cek_pc.TELEGRAM_FILE = asli_tg_file
+            cek_pc.GITHUB_FILE = asli_gh_file
+
+    # ---- 2) kirim lewat proxy Windows bila koneksi langsung gagal ----
+    urutan_coba = []
+
+    class OpenerPalsu:
+        def __init__(self, label, gagal=False):
+            self.label, self.gagal = label, gagal
+
+        def open(self, req, timeout=None):
+            urutan_coba.append(self.label)
+            if self.gagal:
+                raise OSError("tidak ada rute ke internet")
+
+            class R:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+                def read(self):
+                    return b'{"ok": true}'
+
+            return R()
+
+    asli_build = urllib.request.build_opener
+
+    def build_palsu(*a, **k):
+        # build_opener(ProxyHandler({})) = koneksi langsung; build_opener()
+        # tanpa argumen = ikut proxy Windows. Koneksi langsung selalu gagal.
+        return OpenerPalsu("langsung" if a else "sistem", gagal=bool(a))
+
+    asli_TG = dict(cek_pc.TG)
+    try:
+        cek_pc.TG.update(on=True, token="t", chat="1", pakai_proxy=False,
+                         err="", ok_time=0.0, err_time=0.0)
+        cek_pc.TG["kunci"] = __import__("threading").Lock()
+        urllib.request.build_opener = build_palsu
+        assert cek_pc.kirim_telegram("tes") is True       # sukses lewat proxy
+        assert urutan_coba == ["langsung", "sistem"], urutan_coba
+        assert cek_pc.TG["pakai_proxy"] is True           # diingat
+        urutan_coba.clear()
+        cek_pc.kirim_telegram("tes2")
+        assert urutan_coba == ["sistem"], urutan_coba     # proxy dicoba duluan
+    finally:
+        urllib.request.build_opener = asli_build
+        cek_pc.TG.clear(); cek_pc.TG.update(asli_TG)
+
+    # ---- 3) dua-duanya gagal -> sebab kegagalan tersimpan untuk status ----
+    def build_gagal(*a, **k):
+        return OpenerPalsu("gagal", gagal=True)
+
+    try:
+        cek_pc.TG.update(on=True, token="t", chat="1", pakai_proxy=False,
+                         err="", ok_time=0.0, err_time=0.0)
+        urllib.request.build_opener = build_gagal
+        assert cek_pc.kirim_telegram("tes") is False
+        assert "rute" in cek_pc.TG["err"], cek_pc.TG["err"]
+    finally:
+        urllib.request.build_opener = asli_build
+        cek_pc.TG.clear(); cek_pc.TG.update(asli_TG)
+
+    # ---- 4) status Telegram yang tampil di dashboard/alamat_ip.txt ----
+    try:
+        cek_pc.TG.update(on=False)
+        assert "config_telegram.txt" in cek_pc.telegram_status()
+        cek_pc.TG.update(on=True, err="", ok_time=1.0, chat="194")
+        assert "terkirim" in cek_pc.telegram_status()
+        cek_pc.TG.update(err="HTTP Error 401: Unauthorized")
+        assert "401" in cek_pc.telegram_status()
+        cek_pc.TG.update(err="", ok_time=0.0)
+        assert "dicoba" in cek_pc.telegram_status()
+    finally:
+        cek_pc.TG.clear(); cek_pc.TG.update(asli_TG)
+
+    # ---- 5) port 8085 dipakai program lain -> LHM otomatis pindah port ----
+    penahan = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    penahan.bind(("127.0.0.1", 0))
+    penahan.listen(1)
+    port_sibuk = penahan.getsockname()[1]
+    asli_lhm_port = cek_pc.LHM_PORT
+    try:
+        cek_pc.LHM_PORT = port_sibuk
+        pilihan = cek_pc.port_lhm()
+        assert pilihan != port_sibuk, pilihan     # tidak boleh menabrak
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port_bebas = s.getsockname()[1]
+        s.close()
+        cek_pc.LHM_PORT = port_bebas
+        assert cek_pc.port_lhm() == port_bebas    # port bebas dipakai apa adanya
+    finally:
+        cek_pc.LHM_PORT = asli_lhm_port
+        penahan.close()
+
+    # ---- 6) LHM lama tidak bisa dihentikan (administrator) -> tetap
+    #         dijalankan ulang dengan pengaturan benar, tidak menyerah ----
+    class ProsesKeras:
+        def terminate(self):
+            raise OSError("access denied")
+
+        def kill(self):
+            raise OSError("access denied")
+
+        def wait(self, timeout=None):
+            raise OSError("access denied")
+
+    dipanggil = {"atur": 0, "start": 0}
+    asli = {n: getattr(cek_pc, n) for n in ("atur_lhm", "LHM_EXE")}
+    asli_startfile = getattr(os, "startfile", None)
+
+    def startfile_palsu(jalur, *a):
+        dipanggil["start"] += 1
+
+    try:
+        cek_pc.atur_lhm = lambda: dipanggil.__setitem__("atur", dipanggil["atur"] + 1)
+        cek_pc.LHM_EXE = "C:\\tidak\\ada\\LibreHardwareMonitor.exe"
+        os.startfile = startfile_palsu
+        assert cek_pc._restart_lhm(ProsesKeras()) is True
+        assert dipanggil["atur"] == 1 and dipanggil["start"] == 1, dipanggil
+    finally:
+        for n, v in asli.items():
+            setattr(cek_pc, n, v)
+        if asli_startfile is None:
+            del os.startfile
+        else:
+            os.startfile = asli_startfile
+
+    # ---- 7) jadwal percobaan suhu: tidak berhenti di 3x ----
+    m = cek_pc.Monitor()
+    assert [m.saat_coba_suhu(k) for k in (1, 2, 3, 22, 42, 43, 100, 161, 162, 282)] \
+        == [False, True, False, True, True, False, False, False, True, True]
+
+    # ---- 8) config diisi SETELAH program jalan -> langsung aktif ----
+    with tempfile.TemporaryDirectory() as tmp:
+        asli_tg_file = cek_pc.TELEGRAM_FILE
+        asli_mtime = cek_pc.TG_MTIME
+        asli_kirim = cek_pc.kirim_telegram
+        terkirim = []
+        try:
+            berkas = os.path.join(tmp, "config_telegram.txt")
+            with open(berkas, "w", encoding="utf-8") as f:
+                f.write("token=\nchat_id=\n")            # masih kosong
+            cek_pc.TELEGRAM_FILE = berkas
+            cek_pc.TG_MTIME = os.stat(berkas).st_mtime
+            cek_pc.TG.update(on=False, dari_cli=False)
+            cek_pc.muat_ulang_telegram()
+            assert cek_pc.TG["on"] is False              # belum diisi: tetap mati
+
+            with open(berkas, "w", encoding="utf-8") as f:
+                f.write("token=abc\nchat_id=194\n")      # diisi belakangan
+            os.utime(berkas, (0, os.stat(berkas).st_mtime + 10))
+            cek_pc.kirim_telegram = lambda t: terkirim.append(t) or True
+            cek_pc.muat_ulang_telegram()
+            assert cek_pc.TG["on"] is True and cek_pc.TG["chat"] == "194", cek_pc.TG
+        finally:
+            cek_pc.TELEGRAM_FILE = asli_tg_file
+            cek_pc.TG_MTIME = asli_mtime
+            cek_pc.kirim_telegram = asli_kirim
+            cek_pc.TG.clear(); cek_pc.TG.update(asli_TG)
+
+    # ---- 9) alamat_ip.txt memuat keadaan Telegram ----
+    with tempfile.TemporaryDirectory() as tmp:
+        asli_addr = cek_pc.ADDR_FILE
+        try:
+            cek_pc.ADDR_FILE = os.path.join(tmp, "alamat_ip.txt")
+            cek_pc.write_address_file("192.168.1.5")
+            with open(cek_pc.ADDR_FILE, encoding="utf-8") as f:
+                isi = f.read()
+            assert "Telegram" in isi, isi
+        finally:
+            cek_pc.ADDR_FILE = asli_addr
+
+    # ---- 10) status ikut dalam snapshot dashboard ----
+    with tempfile.TemporaryDirectory() as tmp:
+        alamat_lama = {}
+        for nama in ("ANALISA_FILE", "LAPORAN_FILE", "ADDR_FILE", "QR_FILE"):
+            alamat_lama[nama] = getattr(cek_pc, nama)
+            setattr(cek_pc, nama, os.path.join(tmp, nama + ".txt"))
+        try:
+            m2 = cek_pc.Monitor()
+            m2._tick()
+            assert "telegram" in m2.state, m2.state.keys()
+        finally:
+            for nama, nilai in alamat_lama.items():
+                setattr(cek_pc, nama, nilai)
+
+    print("Cek fitur v1.8 (Telegram pasti bunyi + suhu tangguh) lulus.")
+
+
 def main():
     assert cek_pc.suhu_dari_lhm(DATA) == HARAPAN, cek_pc.suhu_dari_lhm(DATA)
 
@@ -521,8 +772,14 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         cek_pc.LHM_PORT = server.server_address[1]
 
+        # v1.8: port_lhm() mencari port bebas; di uji ini server palsu
+        # memang duduk di LHM_PORT jadi dipaksa saja (uji port_lhm ada
+        # sendiri di tes_v1_8)
+        asli_port_lhm = cek_pc.port_lhm
+        cek_pc.port_lhm = lambda: cek_pc.LHM_PORT
         cek_pc.atur_lhm()
         assert isi_config()["runWebServerMenuItem"] == "true"
+        assert isi_config()["listenerPort"] == str(cek_pc.LHM_PORT)
         tersimpan = isi_config()["authenticationPassword"]
         assert len(tersimpan) == 32
         cek_pc.atur_lhm()           # dijalankan ulang: sandi tidak boleh berganti
@@ -558,6 +815,7 @@ def main():
 
         server.shutdown()
         server.server_close()
+        cek_pc.port_lhm = asli_port_lhm
         # v1.7: web server mati -> alasan 'mati'
         hasil, alasan = cek_pc.baca_suhu_lhm()
         assert hasil == [] and alasan == "mati", (hasil, alasan)
@@ -592,6 +850,7 @@ def main():
     tes_v1_6()
     tes_v1_7()
     tes_v1_7_1()
+    tes_v1_8()
     print("Semua cek lulus.")
 
 
