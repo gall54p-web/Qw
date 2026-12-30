@@ -815,6 +815,7 @@ def telegram_dengar(token):
                 log("[!] %s (mencoba lagi)" % e)
                 time.sleep(5)
 
+
 # ==================================================================
 #  PEMBARUAN OTOMATIS DARI GITHUB
 # ==================================================================
@@ -851,6 +852,7 @@ def ambil_teks(url, timeout=15.0):
                     or not _ssl_gagal_sertifikat(str(e)):
                 raise               # 401/404/bukan soal sertifikat: memang gagal
             _ssl_pakai_santai()     # jaringan paksa sertifikat sendiri: ulang
+
 
 # alamat terakhir yang berhasil dibaca (dipakai --cek-github sebagai info)
 _sumber_terakhir = None
