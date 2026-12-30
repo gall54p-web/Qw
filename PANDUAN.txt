@@ -1,5 +1,5 @@
 ======================================================================
-  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.8)
+  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.9)
 ======================================================================
 
 APA INI?
@@ -9,6 +9,28 @@ suhu, jaringan, dan aplikasi paling berat) pada sebuah halaman
 web. Halaman itu bisa dibuka lewat Safari di iPhone, baik saat
 iPhone berada di Wi-Fi yang sama dengan PC, maupun dari mana
 saja lewat internet (mode tunnel).
+
+BARU DI VERSI 1.9  (perbaikan: gagal kirim ke Telegram karena sertifikat SSL)
+----------------------------------------------------------------------------------
+1. GAGAL KIRIM "CERTIFICATE_VERIFY_FAILED ... self-signed certificate"
+   Sebagian jaringan (kantor, sekolah, hotspot, maupun antivirus
+   yang memeriksa HTTPS) menyisipkan sertifikat buatan sendiri di
+   koneksi HTTPS. Python lalu menolak mengirim apa pun dan bot
+   Telegram diam dengan pesan seperti itu padahal internetnya
+   sehat. Sekarang pengiriman otomatis dicoba ulang tanpa
+   pemeriksaan sertifikat (dicatat di cek_pc.log; koneksi tetap
+   terenkripsi HTTPS, hanya keaslian sertifikatnya tidak bisa
+   diperiksa pada jaringan itu). Keadaan itu diingat selama
+   program jalan, jadi hanya percobaan pertama yang dua kali.
+   Berlaku juga untuk pendengaran chat_id baru, unduhan file
+   sensor/cloudflared, dan pembaruan otomatis.
+
+2. PC KANTOR BISA TETAP TERPERIKSA PENUH
+   Jaringan kantor yang memakai sertifikat sendiri bisa
+   dipercaya dengan benar: simpan sertifikat akarnya (dari IT
+   kantor) sebagai file CA_SERTIFIKAT.pem di folder program,
+   lalu jalankan ulang - sertifikatnya ikut dipercaya dan
+   pemeriksaan sertifikat jalan normal (lihat MASALAH UMUM).
 
 BARU DI VERSI 1.8  (perbaikan: bot Telegram diam di satu PC, suhu mati di PC lain)
 ----------------------------------------------------------------------------------
@@ -570,6 +592,16 @@ MASALAH UMUM
       lagi otomatis).
     - Sudah pernah tekan START / kirim pesan ke bot Anda? Bot
       tidak bisa mengirim bila Anda belum pernah memulai chat.
+    - Bila status Telegram menulis "gagal kirim: urlopen error
+      [SSL: CERTIFICATE_VERIFY_FAILED] ... self-signed certificate
+      in certificate chain": itu jaringan Anda (kantor/sekolah/
+      hotspot/antivirus) menyisipkan sertifikat sendiri. Sejak
+      v1.9 program otomatis mengirim ulang tanpa pemeriksaan
+      sertifikat, jadi pesan tetap sampai - cek_pc.log mencatat
+      saat itu terjadi. Pada PC kantor yang ingin pemeriksaan
+      sertifikat tetap jalan penuh: minta sertifikat akar
+      jaringannya pada IT, simpan sebagai CA_SERTIFIKAT.pem di
+      folder program, lalu jalankan ulang program.
 
 [X] Analisa 24 jam kosong
     Analisa mulai terisi beberapa menit setelah program berjalan.
@@ -601,4 +633,5 @@ UNTUK PENGECEKAN (boleh diabaikan)
     python test_cek_pc.py
 Memeriksa bagian pembacaan suhu, file alamat, pengaturan
 Telegram, analisa 24 jam, perbaikan grafik, urutan repo
-pembaruan, pembandingan versi, dan pemulihan port otomatis.
+pembaruan, pembandingan versi, pemulihan port otomatis, dan
+pengiriman Telegram di jaringan bersertifikat sendiri (v1.9).
