@@ -17,7 +17,9 @@ Fitur utama:
 - Alamat PC otomatis dikirim ke bot Telegram setiap dinyalakan
   dan setiap alamat berubah (atur di config_telegram.txt);
   sejak v1.4 pesan pertama dikirim SEGERA (tidak menunggu tunnel
-  Cloudflare siap), alamat internet menyusul begitu siap
+  Cloudflare siap), alamat internet menyusul begitu siap; sejak
+  v1.7.1 pesan yang gagal (internet belum siap saat PC menyala)
+  dicoba lagi otomatis tiap 30 detik sampai terkirim
 - Browser di PC tidak dibuka otomatis saat program dinyalakan /
   dijalankan ulang setelah pembaruan (v1.4) - dashboard dipakai dari HP
 - cloudflared (tunnel Cloudflare) otomatis diganti versi terbaru
@@ -35,7 +37,11 @@ Fitur utama:
   (syarat LibreHardwareMonitor 0.9.6) diperiksa lebih dulu beserta
   petunjuk memasangnya; LibreHardwareMonitor yang mati/salah atur
   dinyalakan ulang otomatis; kotak Suhu menuliskan penyebab yang
-  sebenarnya bila sensor tidak terbaca
+  sebenarnya bila sensor tidak terbaca. Sejak v1.7.1: unduhan file
+  sensor yang gagal karena internet belum siap diulang otomatis
+  tiap beberapa menit sampai berhasil, dan pemeriksaan .NET dibaca
+  langsung dari registry Windows (instan, tidak bisa kehabisan
+  waktu seperti cara PowerShell lama)
 - Analisa 24 jam: aplikasi apa yang paling memberatkan CPU & RAM
   (dashboard, laporan_24jam.txt, ringkasan harian ke Telegram)
 
