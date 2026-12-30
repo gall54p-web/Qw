@@ -21,6 +21,38 @@ CARA PAKAI
   Periksa hubungan ke repo       : python cek_pc.py --cek-github
   Tes kirim pesan Telegram       : python cek_pc.py --telegram-test
 
+BARU DI VERSI 1.8  (perbaikan: bot Telegram diam di satu PC, suhu mati di PC lain)
+--------------------------------------------------------------------------------
+  - BOT YANG DIAM KARENA config_telegram.txt. Ternyata config yang disimpan
+    dengan Notepad bisa berawalan tanda BOM (disimpan sebagai "UTF-8 with
+    BOM" / "Unicode") sehingga token & chat_id-nya tidak terbaca - bot
+    diam total tanpa pesan apa pun. Sekarang semua format simpanan
+    Notepad terbaca benar.
+  - BOT LANGSUNG AKTIF TANPA RESTART. Dulu token/chat_id hanya dibaca
+    sekali saat program menyala; bila config diisi SETELAH program
+    jalan, bot tetap diam sampai di-restart. Sekarang perubahan
+    config_telegram.txt terbaca otomatis (dicek tiap 15 detik).
+  - PC YANG BUTUH PROXY. Bila PC ini internetnya lewat proxy, kirim ke
+    api.telegram.org kini dicoba juga lewat pengaturan proxy Windows
+    setelah koneksi langsung gagal (dulu: langsung menyerah).
+  - PESAN TIDAK MENUNDA DASHBOARD. Semua pengiriman Telegram pindah ke
+    thread sendiri; pesan yang gagal terus dicoba ulang tiap 30 detik
+    sampai terkirim, tanpa pernah membuat statistik/dashboard tersendat.
+  - STATUS TELEGRAM TERLIHAT. Baris "Telegram" di dashboard (kartu
+    Jaringan) dan di alamat_ip.txt kini menuliskan keadaan sebenarnya:
+    terkirim / belum diisi / gagal kirim + sebabnya (mis. token salah).
+  - SUHU MATI KARENA PORT 8085 DIPAKAI PROGRAM LAIN. Web server sensor
+    (LibreHardwareMonitor) kini otomatis memakai port bebas berikutnya
+    bila 8085 sedang dipakai program lain - dulu suhu mati diam-diam.
+  - SUHU MATI KARENA LHM LAMA TIDAK BISA DITUTUP. LibreHardwareMonitor
+    yang berjalan sebagai administrator tidak bisa dihentikan program
+    ini; kini tetap dijalankan ulang dengan pengaturan benar + kotak
+    Suhu menjelaskan cara menutupnya sendiri bila perlu.
+  - PENCOBAAN SUHU TIDAK BERHENTI DI 3X. Bila jendela izin Windows
+    terlewat, sensor dicoba nyalakan lagi setiap +-1 jam (dulu: menyerah
+    sampai program dijalankan ulang). Bila .NET Framework terlalu lama,
+    halaman unduhnya dibuka otomatis saat MULAI_CEK_PC.bat dijalankan.
+
 BARU DI VERSI 1.7.1  (perbaikan untuk PC yang internetnya lama siap)
 -------------------------------------------------------------------
   - ALAMAT IP KINI PASTI SAMPAI KE TELEGRAM. Bila internet PC baru
@@ -152,7 +184,7 @@ except ImportError:
     print("    python -m pip install psutil")
     sys.exit(1)
 
-__version__ = "1.7.1"
+__version__ = "1.8"
 IS_WINDOWS = platform.system() == "Windows"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TUNNEL_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
@@ -213,6 +245,11 @@ LHM_SHA256 = "086d9f1b5a99e643edc2cfaaac16051685b551e4c5ac0b32a57c58c0e529c001"
 # berarti LHM tidak akan bisa berjalan (penyebab suhu mati yang paling
 # sering di Windows 10 yang belum pernah di-update).
 DOTNET_MIN = 461808
+# v1.8: halaman unduh .NET 4.7.2 (dibuka di browser saat .NET terlalu lama)
+DOTNET_HALAMAN = "https://dotnet.microsoft.com/download/dotnet-framework/net472"
+
+# v1.8: pesan peringatan .NET hanya sekali per sesi (tidak tiap percobaan)
+_DOTNET_SUDAH = False
 
 PORT = 8000
 TUNNEL_URL = None
@@ -222,8 +259,17 @@ TUNNEL_PROC = None
 LATAR = False        # True bila ini instance server yang berjalan di latar belakang
 
 # Keadaan notifikasi Telegram (diisi saat program mulai)
+# v1.8: err/ok_time/pakai_proxy untuk status di dashboard; kunci agar
+# pengiriman tidak pernah menumpuk; kirim_ip/kirim_key pesan yang sedang
+# menunggu terkirim (dikirim ulang oleh telegram_loop sampai sampai).
 TG = {"token": "", "chat": "", "on": False, "siap": False,
-      "last_key": None, "last_time": 0.0, "err_time": 0.0}
+      "last_key": None, "last_time": 0.0, "err_time": 0.0,
+      "err": "", "ok_time": 0.0, "pakai_proxy": False, "dari_cli": False,
+      "mulai_terkirim": False, "kirim_ip": None, "kirim_key": None,
+      "kunci": threading.Lock()}
+
+# v1.8: waktu modifikasi config_telegram.txt yang terakhir dibaca
+TG_MTIME = None
 
 # v1.5: token GitHub untuk membaca repo privat (diisi saat program mulai)
 GH = {"token": ""}
@@ -273,6 +319,7 @@ def write_address_file(ip):
         "IP Lokal      : " + (ip if ip != "127.0.0.1" else "tidak terhubung ke jaringan"),
         "Satu Wi-Fi    : " + ("http://%s:%d" % (ip, PORT) if ip != "127.0.0.1" else "-"),
         "Dari internet : " + (TUNNEL_URL or "belum tersedia / tidak aktif"),
+        "Telegram      : " + telegram_status(),   # v1.8: keadaan sebenarnya
     ]
     with open(ADDR_FILE, "w", encoding="utf-8") as f:
         f.write("\n".join(baris) + "\n")
@@ -332,6 +379,45 @@ chat_id=
 """
 
 
+def _baca_config(path):
+    """Baca file config "kunci=nilai" apa pun format simpanannya.
+
+    v1.8: Notepad bisa menyimpan file sebagai "UTF-8 with BOM" atau
+    "Unicode" (UTF-16). Dulu file begini dibaca sebagai sampah sehingga
+    token & chat_id tidak ketemu - bot Telegram diam total tanpa pesan
+    apa pun, tanpa jejak error. Sekarang BOM UTF-8/UTF-16/UTF-32
+    dikenali dan isinya terbaca benar.
+    """
+    try:
+        with open(path, "rb") as f:
+            mentah = f.read()
+    except OSError:
+        return {}
+    if mentah.startswith(b"\xef\xbb\xbf"):          # UTF-8 with BOM
+        teks = mentah[3:].decode("utf-8", "replace")
+    elif mentah.startswith(b"\xff\xfe\xff\xfe") or mentah.startswith(b"\xff\xfe\x00\x00"):
+        teks = mentah[4:].decode("utf-16-le", "replace")   # UTF-32 LE (jarang)
+    elif mentah.startswith(b"\xff\xfe"):            # UTF-16 LE ("Unicode")
+        teks = mentah[2:].decode("utf-16-le", "replace")
+    elif mentah.startswith(b"\xfe\xff"):            # UTF-16 BE
+        teks = mentah[2:].decode("utf-16-be", "replace")
+    elif mentah.startswith(b"\x00\x00\xfe\xff"):
+        teks = mentah[4:].decode("utf-32-be", "replace")
+    else:
+        try:
+            teks = mentah.decode("utf-8")
+        except UnicodeDecodeError:
+            teks = mentah.decode("latin-1", "replace")     # ANSI
+    hasil = {}
+    for line in teks.splitlines():
+        line = line.strip().lstrip("\ufeff")
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        kunci, _, nilai = line.partition("=")
+        hasil[kunci.strip().lower()] = nilai.strip()
+    return hasil
+
+
 def baca_config_telegram():
     """Baca config_telegram.txt; buatkan contoh bila belum ada."""
     if not os.path.isfile(TELEGRAM_FILE):
@@ -341,18 +427,7 @@ def baca_config_telegram():
         except OSError:
             pass
         return {}
-    hasil = {}
-    try:
-        with open(TELEGRAM_FILE, encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                kunci, _, nilai = line.partition("=")
-                hasil[kunci.strip().lower()] = nilai.strip()
-    except OSError:
-        return {}
-    return hasil
+    return _baca_config(TELEGRAM_FILE)
 
 
 def gabung_telegram(args=None):
@@ -394,35 +469,56 @@ def baca_config_github():
             pass
         return {}
     hasil = {}
-    try:
-        with open(GITHUB_FILE, encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                kunci, _, nilai = line.partition("=")
-                if kunci.strip().lower() == "token":
-                    hasil["token"] = nilai.strip()
-    except OSError:
-        return {}
+    token = _baca_config(GITHUB_FILE).get("token", "")
+    if token:
+        hasil["token"] = token
     return hasil
 
 
 def kirim_telegram(teks):
-    """Kirim pesan ke chat Telegram yang terdaftar. True bila berhasil."""
+    """Kirim pesan ke chat Telegram yang terdaftar. True bila berhasil.
+
+    v1.8: bila masih ada pengiriman yang sedang berjalan, percobaan ini
+    langsung dilewati (False) - tidak pernah menumpuk dan tidak pernah
+    membuat pemanggilnya menunggu lama.
+    """
     if not TG["on"]:
         return False
-    data = urlencode({"chat_id": TG["chat"], "text": teks[:4000]}).encode("utf-8")
-    req = urllib.request.Request(TELEGRAM_API % (TG["token"], "sendMessage"), data=data)
+    if not TG["kunci"].acquire(blocking=False):
+        return False                # masih ada yang sedang dikirim
     try:
-        buka = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
-        with buka(req, timeout=15) as r:
-            return bool(json.loads(r.read().decode("utf-8")).get("ok"))
-    except Exception as e:
-        if time.time() - TG["err_time"] > 300:   # catat error paling sering tiap 5 menit
-            TG["err_time"] = time.time()
-            log("[!] Gagal mengirim ke Telegram: %s" % e)
-        return False
+        return _kirim_telegram(teks)
+    finally:
+        TG["kunci"].release()
+
+
+def _kirim_telegram(teks):
+    """Pengiriman yang sebenarnya (dipanggil kirim_telegram, sudah terkunci)."""
+    data = urlencode({"chat_id": TG["chat"], "text": teks[:4000]}).encode("utf-8")
+    langsung = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    sistem = urllib.request.build_opener()      # ikut proxy Windows bila ada
+    daftar = ([sistem, langsung] if TG["pakai_proxy"] else [langsung, sistem])
+    err = ""
+    for buka in daftar:
+        try:
+            req = urllib.request.Request(TELEGRAM_API % (TG["token"], "sendMessage"),
+                                         data=data)
+            with buka.open(req, timeout=12) as r:
+                hasil = json.loads(r.read().decode("utf-8"))
+            if hasil.get("ok"):
+                # v1.8: ingat jalur yang berhasil (proxy atau langsung)
+                TG["pakai_proxy"] = (buka is sistem)
+                TG["err"] = ""
+                TG["ok_time"] = time.time()
+                return True
+            err = str(hasil.get("description") or "pesan ditolak Telegram")
+        except Exception as e:
+            err = str(e)
+    TG["err"] = err[:160]
+    if time.time() - TG["err_time"] > 300:   # catat error paling sering tiap 5 menit
+        TG["err_time"] = time.time()
+        log("[!] Gagal mengirim ke Telegram: %s" % err)
+    return False
 
 
 def pesan_alamat(ip):
@@ -457,15 +553,94 @@ def pesan_mulai(st, ip):
 
 
 def telegram_alamat(ip):
-    """Kirim alamat ke Telegram bila berubah (maks. satu percobaan tiap 30 detik)."""
+    """Catat alamat yang harus sampai ke Telegram (dikirim telegram_loop)."""
+    TG["kirim_ip"], TG["kirim_key"] = ip, (ip, TUNNEL_URL)
+
+
+def muat_ulang_telegram():
+    """v1.8: baca ulang config_telegram.txt begitu isinya berubah.
+
+    Dulu token/chat_id hanya dibaca sekali saat program menyala - bila
+    diisi setelah program jalan, bot tetap diam sampai program di-
+    restart. Sekarang perubahan langsung aktif tanpa restart.
+    """
+    global TG_MTIME
+    if TG["dari_cli"]:
+        return                      # token dari baris perintah menang selamanya
+    try:
+        m = os.stat(TELEGRAM_FILE).st_mtime
+    except OSError:
+        return
+    if m == TG_MTIME:
+        return
+    TG_MTIME = m
+    cfg = baca_config_telegram()
+    token, chat = cfg.get("token", ""), cfg.get("chat_id", "")
+    if not (token and chat):
+        if TG["on"]:
+            TG["on"] = False
+            log("[i] Notifikasi Telegram dimatikan (config_telegram.txt dikosongkan).")
+        return
+    if TG["on"] and (token, chat) == (TG["token"], TG["chat"]):
+        return                      # isinya tidak berubah
+    if not TG["on"]:
+        log("[ok] config_telegram.txt terbaca - notifikasi Telegram aktif (chat %s)." % chat)
+    else:
+        log("[ok] Pengaturan Telegram diperbarui (chat %s)." % chat)
+    TG.update(token=token, chat=chat, on=True, siap=True, last_key=None,
+              mulai_terkirim=False, last_time=0.0, err="", ok_time=0.0)
+
+
+def telegram_kirim_pesanan():
+    """Kirim pesan Telegram yang belum sampai (dipanggil tiap 15 detik).
+
+    v1.7.1: pesan yang gagal (internet belum siap) dicoba lagi tiap 30
+    detik sampai terkirim. v1.8: berjalan di thread sendiri sehingga
+    tidak pernah menghalangi dashboard/statistik.
+    """
     if not (TG["on"] and TG["siap"]):
         return
-    kunci = (ip, TUNNEL_URL)
-    if kunci == TG["last_key"] or time.time() - TG["last_time"] < 30:
+    ip = TG["kirim_ip"] or local_ip()
+    kunci = TG["kirim_key"] or (ip, TUNNEL_URL)
+    if not TG["mulai_terkirim"]:
+        # pesan pertama "program aktif" (alamat lokal sudah termasuk)
+        if time.time() - TG["last_time"] < 30:
+            return
+        if kirim_telegram(pesan_mulai((MONITOR and MONITOR.state) or {}, ip)):
+            TG["mulai_terkirim"] = True
+            TG["last_key"] = kunci      # alamat di pesan itu sudah cukup
+        TG["last_time"] = time.time()
         return
-    if kirim_telegram(pesan_alamat(ip)):
-        TG["last_key"] = kunci      # terkirim: alamat ini tidak perlu dikirim lagi
-    TG["last_time"] = time.time()
+    if kunci != TG["last_key"]:         # alamat berubah -> kabari lagi
+        if time.time() - TG["last_time"] < 30:
+            return
+        if kirim_telegram(pesan_alamat(ip)):
+            TG["last_key"] = kunci      # terkirim: tidak perlu dikirim lagi
+        TG["last_time"] = time.time()
+
+
+def telegram_loop():
+    """Thread pengirim Telegram: muat ulang config + kirim sampai terkirim."""
+    while True:
+        try:
+            muat_ulang_telegram()
+            telegram_kirim_pesanan()
+            if MONITOR is not None:
+                MONITOR.laporan_harian()
+        except Exception:
+            pass
+        time.sleep(15)
+
+
+def telegram_status():
+    """Ringkasan keadaan Telegram untuk dashboard & alamat_ip.txt (v1.8)."""
+    if not TG["on"]:
+        return "nonaktif - isi token & chat_id di config_telegram.txt"
+    if TG["err"]:
+        return "aktif - gagal kirim: " + TG["err"]
+    if TG["ok_time"]:
+        return "aktif - terkirim (chat %s)" % TG["chat"]
+    return "aktif - pesan pertama sedang dicoba..."
 
 
 def telegram_test():
@@ -480,8 +655,9 @@ def telegram_test():
                       "Program siap mengirim alamat PC ke sini."):
         log("[ok] Terkirim. Cek aplikasi Telegram Anda.")
         return 0
-    log("[X] Gagal terkirim. Periksa token, chat_id, dan koneksi internet,")
-    log("    lalu jalankan lagi:  python cek_pc.py --telegram-test")
+    log("[X] Gagal terkirim." + (" Sebab: %s." % TG["err"] if TG["err"] else ""))
+    log("    Periksa token, chat_id, dan koneksi internet, lalu jalankan lagi:")
+    log("    python cek_pc.py --telegram-test")
     return 1
 
 
@@ -742,7 +918,7 @@ def cek_github():
     if not isi:
         log("[X] Belum ada repo yang terbaca. Periksa koneksi internet PC.")
         log("    Bila repo utama privat, isi token di config_github.txt")
-        log("    (langkahnya di PANDUAN.txt bagian REPO PRIVAT).")
+        log("    (langkahnya ada di PANDUAN.txt bagian REPO PRIVAT).")
         return 1
     v = isi.strip() or "?"
     utama = bool(_sumber_terakhir
@@ -842,7 +1018,7 @@ def baca_suhu_lhm():
                        "Basic " + base64.b64encode(kunci.encode("utf-8")).decode("ascii"))
     try:
         buka = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
-        with buka(req, timeout=3) as r:
+        with buka(req, timeout=5) as r:
             data = json.loads(r.read().decode("utf-8-sig"))
     except urllib.error.HTTPError as e:
         return [], ("sandi" if e.code == 401 else "mati")
@@ -850,6 +1026,34 @@ def baca_suhu_lhm():
         return [], "mati"
     hasil = suhu_dari_lhm(data)
     return (hasil, "") if hasil else ([], "kosong")
+
+
+def port_lhm():
+    """Port web server LHM: LHM_PORT bila bebas (atau dipakai LHM sendiri).
+
+    v1.8: bila port 8085 dipakai program lain, web server sensor tidak
+    bisa menyala dan suhu mati diam-diam. Kini otomatis memakai port
+    bebas berikutnya (8086, 8087, ...) - baca_suhu_lhm membaca port
+    yang tertulis di config, jadi keduanya selalu cocok.
+    """
+    for port in range(LHM_PORT, LHM_PORT + 20):
+        pemegang = pemegang_port(port)
+        if pemegang is not None:
+            try:
+                if (pemegang.name() or "").lower() == "librehardwaremonitor.exe":
+                    return port       # dipakai LHM sendiri: bukan masalah
+            except psutil.Error:
+                pass
+            continue                   # dipakai program lain: cari port lain
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            s.bind(("127.0.0.1", port))
+            return port                # benar-benar bebas
+        except OSError:
+            pass                       # tertahan bekas koneksi lama
+        finally:
+            s.close()
+    return LHM_PORT
 
 
 def atur_lhm():
@@ -866,7 +1070,7 @@ def atur_lhm():
     sandi = lama.get("authenticationPassword") if lama.get("authenticationUserName") == "cekpc" else ""
     for kunci, nilai in (
             ("runWebServerMenuItem", "true"),
-            ("listenerPort", str(LHM_PORT)),
+            ("listenerPort", str(port_lhm())),
             ("authenticationEnabled", "true"),
             ("authenticationUserName", "cekpc"),
             ("authenticationPassword", sandi or secrets.token_hex(16)),
@@ -959,20 +1163,36 @@ def dotnet_release():
 
 
 def _restart_lhm(proses):
-    """Hentikan LibreHardwareMonitor yang salah atur, lalu nyalakan ulang."""
+    """Hentikan LibreHardwareMonitor yang salah atur, lalu nyalakan ulang.
+
+    v1.8: LHM yang dinyalakan lewat jendela izin Windows berjalan sebagai
+    administrator sehingga TIDAK BISA dihentikan dari program ini. Dulu
+    begitu itu terjadi suhu mati sampai program di-restart. Sekarang
+    pengaturan tetap diperbaiki dan LHM tetap dijalankan ulang (instance
+    baru memakai pengaturan yang benar); bila perlu menutup yang lama,
+    catatannya ada di kotak Suhu dashboard.
+    """
     log("[i] Menyalakan ulang LibreHardwareMonitor dengan pengaturan yang benar...")
+    berhenti = False
     try:
         proses.terminate()
         proses.wait(timeout=8)
+        berhenti = True
     except Exception:
         try:
             proses.kill()
             proses.wait(timeout=8)
+            berhenti = True
         except Exception:
-            log("[X] Tidak bisa menghentikannya (butuh izin administrator).")
-            log("    Tutup jendela/ikonya sendiri, lalu jalankan MULAI_CEK_PC.bat lagi.")
-            return False
+            berhenti = False
     atur_lhm()
+    if not berhenti:
+        log("[!] LibreHardwareMonitor yang lama tidak bisa dihentikan otomatis")
+        log("    (ia berjalan sebagai administrator). Bila suhu belum juga")
+        log("    terbaca: klik panah di pojok kanan bawah layar, klik kanan")
+        log("    ikon LibreHardwareMonitor, pilih Exit, lalu jalankan")
+        log("    MULAI_CEK_PC.bat lagi.")
+    log("[i] Klik YES pada jendela izin Windows bila muncul.")
     try:
         os.startfile(LHM_EXE)       # Windows akan meminta izin administrator
         return True
@@ -1014,16 +1234,23 @@ def setup_suhu(otomatis=False, hanya_siapkan=False):
         if _restart_lhm(proses):
             SUHU_SEBAB = ""
             return True
-        SUHU_SEBAB = alasan
+        SUHU_SEBAB = "restart"  # v1.8: gagal total dijalankan ulang
         return False
     rel = dotnet_release()
     if rel is not None and rel < DOTNET_MIN:
+        global _DOTNET_SUDAH
         SUHU_SEBAB = "dotnet"
-        if not hanya_siapkan:
+        if not _DOTNET_SUDAH:    # v1.8: pesan & halaman unduh cukup sekali
+            _DOTNET_SUDAH = True
             log("[X] Sensor suhu butuh .NET Framework 4.7.2 atau lebih baru;")
             log("    yang terpasang di Windows ini lebih lama (Release=%s)." % rel)
             log("    Pasang gratis dari:")
-            log("    https://dotnet.microsoft.com/download/dotnet-framework/net472")
+            log("    " + DOTNET_HALAMAN)
+            if not otomatis:     # jalankan manual: buka halamannya sekalian
+                try:
+                    os.startfile(DOTNET_HALAMAN)
+                except OSError:
+                    pass
             log("    (pilih \"Runtime\" lalu jalankan filenya), setelah itu")
             log("    jalankan MULAI_CEK_PC.bat lagi.")
         return False
@@ -1308,21 +1535,42 @@ class Monitor(threading.Thread):
             self._temps_note = ("LibreHardwareMonitor aktif tapi belum ada sensor "
                                 "yang terbaca. Bila diminta memasang PawnIO klik "
                                 "OK lalu tunggu 1-2 menit; bila tetap kosong, "
-                                "periksa antivirus (kadang memblokir driver "
-                                "pembaca suhu) lalu jalankan MULAI_CEK_PC.bat lagi.")
+                                "periksa antivirus dan Isolasi Inti / Core "
+                                "Isolation di Windows Security (kadang memblokir "
+                                "driver pembaca suhu) lalu jalankan MULAI_CEK_PC.bat lagi.")
         elif sebab == "sandi":
             self._temps_note = ("LibreHardwareMonitor aktif tapi pengaturannya tidak "
-                                "cocok - sedang diperbaiki otomatis; suhu menyusul "
-                                "beberapa menit lagi.")
+                                "cocok - sedang diperbaiki otomatis. Bila lebih "
+                                "dari 10 menit masih begini: klik panah di pojok "
+                                "kanan bawah, klik kanan ikon LibreHardwareMonitor, "
+                                "pilih Exit, lalu jalankan MULAI_CEK_PC.bat lagi.")
+        elif sebab == "restart":
+            self._temps_note = ("Sensor suhu macet: LibreHardwareMonitor tidak "
+                                "bisa dinyalakan ulang otomatis. Klik panah di "
+                                "pojok kanan bawah layar, klik kanan ikon "
+                                "LibreHardwareMonitor, pilih Exit, lalu jalankan "
+                                "MULAI_CEK_PC.bat lagi.")
         elif alasan == "mati":
             self._temps_note = ("Sensor suhu sedang dinyalakan - klik YES pada "
                                 "jendela izin Windows bila muncul; suhu menyusul "
-                                "1-2 menit setelah itu.")
+                                "1-2 menit setelah itu. Bila pesan ini terus "
+                                "muncul: tutup ikon LibreHardwareMonitor di "
+                                "system tray (klik kanan, Exit) lalu jalankan "
+                                "MULAI_CEK_PC.bat lagi.")
         else:
             self._temps_note = ("Sensor suhu belum terbaca. Jalankan MULAI_CEK_PC.bat "
                                 "di PC, klik Yes pada izin Windows, dan OK jika "
                                 "diminta memasang PawnIO.")
         return hasil
+
+    def saat_coba_suhu(self, kosong):
+        """v1.8: jadwal percobaan menyalakan sensor - tidak berhenti di 3x.
+
+        Percobaan pada pembacaan ke-2 (+-1 menit), ke-22 dan ke-42, lalu
+        setiap 120 pembacaan (+-1 jam) - bila jendela izin Windows tadi
+        terlewat, sensor tetap dicoba lagi tanpa harus me-restart program.
+        """
+        return kosong in (2, 22, 42) or (kosong > 42 and (kosong - 42) % 120 == 0)
 
     def temp_loop(self):
         kosong = 0        # jumlah pembacaan suhu kosong berturut-turut (v1.7)
@@ -1349,7 +1597,7 @@ class Monitor(threading.Thread):
                             log("[ok] File sensor suhu selesai disiapkan - "
                                 "menyalakannya otomatis...")
                             kosong = 0   # file siap: jadwal nyalakan mulai baru
-                    elif kosong in (2, 22, 42):
+                    elif self.saat_coba_suhu(kosong):
                         setup_suhu(otomatis=True)
                 except Exception:
                     pass
@@ -1419,11 +1667,10 @@ class Monitor(threading.Thread):
         """Tulis ulang alamat_ip.txt + QR bila IP atau alamat internet berubah."""
         ip = local_ip()
         key = (ip, TUNNEL_URL)
-        # v1.7.1: bila pesan alamat untuk kondisi sekarang belum berhasil
-        # terkirim ke Telegram (mis. internet belum siap saat program baru
-        # menyala), jangan berhenti memeriksa - telegram_alamat() mencoba
-        # mengirim lagi tiap 30 detik sampai berhasil, jadi alamat PC tetap
-        # sampai ke Telegram walau internetnya lama terhubungnya.
+        # v1.8: alamat yang harus sampai ke Telegram dicatat di sini;
+        # pengirimannya dikerjakan telegram_loop di thread terpisah,
+        # jadi jaringan yang lambat tidak pernah menahan statistik.
+        telegram_alamat(ip)
         terkirim = (not TG["on"]) or (TG["last_key"] == key)
         if key == self._addr_key and os.path.isfile(ADDR_FILE) and terkirim:
             return
@@ -1432,7 +1679,6 @@ class Monitor(threading.Thread):
             self.ip = ip
         write_address_file(ip)
         save_qr(TUNNEL_URL or "http://%s:%d" % (ip, PORT))
-        telegram_alamat(ip)          # v1.2: kabari juga ke Telegram bila berubah
         self._addr_key = key
 
     # ---------------------------------------------------------- tick
@@ -1477,6 +1723,7 @@ class Monitor(threading.Thread):
             "net": {"ip": self.ip, "down": down, "up": up},
             "uptime": uptime,
             "processes": self.read_processes(),
+            "telegram": telegram_status(),   # v1.8: terlihat di dashboard
         }
         # v1.3: catat sampel ini untuk analisa 24 jam
         analisa_catat(self.analisa, self._agregat_proses, now)
@@ -1501,7 +1748,8 @@ class Monitor(threading.Thread):
             try:
                 with self.lock:
                     self._tick()
-                self.laporan_harian()
+                # v1.8: laporan harian Telegram dikirim telegram_loop
+                # (thread khusus), bukan lagi dari sini
             except Exception as e:
                 try:
                     log("[!] sampling error: %r" % (e,))
@@ -1953,6 +2201,7 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
   <div class="kv"><span>Nama PC</span><b id="host">-</b></div>
   <div class="kv"><span>IP Lokal</span><b id="ip">-</b></div>
   <div class="kv"><span>Lama Menyala</span><b id="uptime">-</b></div>
+  <div class="kv"><span>Telegram</span><b id="tg">-</b></div>
   <div class="spd">
     <div><b id="down">-</b><span>Unduh</span></div>
     <div><b id="up">-</b><span>Unggah</span></div>
@@ -2022,6 +2271,7 @@ function render(s){
   $('host').textContent=s.hostname;
   $('ip').textContent=s.net.ip;
   $('uptime').textContent=fmtUp(s.uptime);
+  $('tg').textContent=s.telegram||'-';
   $('down').textContent=fmtSpeed(s.net.down);
   $('up').textContent=fmtSpeed(s.net.up);
   hs='';for(i=0;i<s.processes.length;i++){var p=s.processes[i];
@@ -2439,8 +2689,9 @@ def start_background(args):
     if token and chat:
         log("[i] Notifikasi Telegram aktif (chat %s)." % chat)
     else:
-        log("[i] Notifikasi Telegram belum aktif. Isi config_telegram.txt")
-        log("    supaya alamat PC dikirim ke Telegram (lihat PANDUAN.txt).")
+        log("[i] Notifikasi Telegram belum aktif. Isi config_telegram.txt -")
+        log("    v1.8: tanpa restart, begitu disimpan langsung aktif sendiri")
+        log("    (caranya di PANDUAN.txt).")
     # v1.4: browser di PC tidak lagi dibuka otomatis - dashboard
     # ditujukan dibuka dari HP/iPhone, bukan di PC sendiri.
 
@@ -2579,6 +2830,16 @@ def main():
     token, chat = gabung_telegram(args)
     TG["token"], TG["chat"] = token, chat
     TG["on"] = bool(token and chat)
+    TG["dari_cli"] = bool(getattr(args, "telegram_token", None)
+                          or getattr(args, "telegram_chat_id", None))
+    # v1.8: ingat isi config_telegram.txt yang barusan dibaca; bila nanti
+    # file itu diubah (mis. token baru diisi), muat_ulang_telegram()
+    # langsung menerapkannya tanpa perlu restart.
+    global TG_MTIME
+    try:
+        TG_MTIME = os.stat(TELEGRAM_FILE).st_mtime
+    except OSError:
+        TG_MTIME = None
     if args.telegram_test:
         return telegram_test()
     if args.cek_github:
@@ -2626,7 +2887,7 @@ def main():
     ip = local_ip()
     log("")
     log("=" * 60)
-    log("  CEK KONDISI PC  -  dashboard sudah berjalan   (v%s)" % __version__)
+    log("  CEK KONDISI PC  - dashboard sudah berjalan   (v%s)" % __version__)
     log("=" * 60)
     log("  Nama PC    : %s" % st.get("hostname", "-"))
     log("  Sistem     : %s" % st.get("os", "-"))
@@ -2646,23 +2907,13 @@ def main():
     log("  Analisa    : beban per aplikasi, 24 jam terakhir")
     log("=" * 60)
 
-    # v1.4: kabari Telegram SEKARANG - jangan menunggu tunnel siap
-    # (dulu pesan ini menunggu tunnel 10-25 detik dulu, jadi lama
-    # sampainya). Pesan pertama memuat alamat lokal; alamat internet
-    # dikirim menyusul oleh telegram_alamat begitu tunnel siap.
+    # v1.8: pesan "program aktif" + alamat kini dikirim oleh telegram_loop
+    # (thread khusus): PC yang internetnya lambat tidak pernah membuat
+    # dashboard menunggu, dan pesan yang gagal terus dicoba ulang tiap
+    # 30 detik sampai benar-benar terkirim. Bila token/chat_id diisi
+    # SETELAH program menyala pun langsung aktif tanpa restart.
     if TG["on"]:
-        if kirim_telegram(pesan_mulai(st, ip)):
-            log("[i] Alamat lokal terkirim ke Telegram (chat %s)." % TG["chat"])
-            TG["last_key"] = (ip, None)
-        else:
-            # v1.7.1: internet belum siap (PC ini internetnya lama
-            # terhubungnya) - jangan menyerah, alamat dicoba lagi
-            # otomatis tiap 30 detik sampai benar-benar terkirim.
-            log("[i] Internet belum siap - alamat PC akan dicoba dikirim")
-            log("    lagi ke Telegram otomatis sampai terkirim.")
         TG["siap"] = True
-        # last_time sengaja tidak diisi: pesan alamat internet tidak
-        # perlu menunggu jeda rate-limit 30 detik.
 
     if args.internet:
         segarkan_cloudflared()               # v1.4: ganti binary tua dulu
@@ -2679,6 +2930,9 @@ def main():
 
     # v1.2: periksa pembaruan dari GitHub secara berkala
     threading.Thread(target=update_loop, daemon=True).start()
+
+    # v1.8: pengirim Telegram + pembaca ulang config + laporan harian
+    threading.Thread(target=telegram_loop, daemon=True).start()
 
     # v1.4: browser di PC tidak lagi dibuka otomatis saat dinyalakan /
     # dijalankan ulang setelah pembaruan - dashboard ini dipakai dari HP.
