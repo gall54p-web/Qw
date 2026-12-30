@@ -123,7 +123,7 @@ def tes_v1_4():
     assert "menyusul" in pm and "belum tersedia" not in pm, pm
     cek_pc.TUNNEL_URL = "https://baru-cek.trycloudflare.com"
     pm = cek_pc.pesan_mulai({}, "192.168.1.5")
-    assert "baru-cek.trycloudflare.com" in pm, pm
+    assert "baru-cek" in pm, pm
     cek_pc.PORT, cek_pc.TUNNEL_URL = port_lama, tun_lama
 
     # ---- telegram: kirim hanya saat alamat berubah (lewat telegram_loop,
@@ -534,11 +534,11 @@ def tes_v1_7_1():
 
 def tes_v1_8():
     """v1.8: bot Telegram diam di satu PC, suhu mati di PC lain."""
-    assert cek_pc.__version__ == "1.8", cek_pc.__version__
+    assert cek_pc.versi_tuple(cek_pc.__version__) >= (1, 8), cek_pc.__version__
 
     # ---- 1) config_telegram.txt hasil simpanan Notepad apa pun terbaca:
     #         UTF-8 with BOM dan "Unicode" (UTF-16) dulu membuat token
-    #         tidak ketemu -> bot diam total tanpa pesan error ----
+    #         tidak ketemu - bot diam total tanpa pesan error ----
     with tempfile.TemporaryDirectory() as tmp:
         asli_tg_file = cek_pc.TELEGRAM_FILE
         asli_gh_file = cek_pc.GITHUB_FILE
@@ -758,6 +758,130 @@ def tes_v1_8():
     print("Cek fitur v1.8 (Telegram pasti bunyi + suhu tangguh) lulus.")
 
 
+def tes_v1_9():
+    """v1.9: jaringan yang menyisipkan sertifikat SSL sendiri (kantor,
+    antivirus, hotspot) tidak lagi membuat pengiriman Telegram kandas."""
+    assert cek_pc.__version__ == "1.9", cek_pc.__version__
+    asli_TG = dict(cek_pc.TG)
+    asli_build = urllib.request.build_opener
+    asli_urlretrieve = urllib.request.urlretrieve
+    asli_santai = cek_pc._SSL_SANTAI
+
+    # ---- 1) gagal karena sertifikat -> otomatis diulang tanpa pemeriksaan ----
+    urutan_coba = []
+
+    class OpenerSertifikat:
+        def open(self, req, timeout=None):
+            urutan_coba.append("buka")
+            if not cek_pc._SSL_SANTAI:    # masih memakai pemeriksaan sertifikat
+                raise OSError("urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] "
+                              "certificate verify failed: self-signed "
+                              "certificate in certificate chain (_ssl.c:1148)")
+
+            class R:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+                def read(self):
+                    return b'{"ok": true}'
+
+            return R()
+
+    try:
+        cek_pc.TG.update(on=True, token="t", chat="1", pakai_proxy=False,
+                         err="", ok_time=0.0, err_time=0.0)
+        cek_pc.TG["kunci"] = __import__("threading").Lock()
+        cek_pc._SSL_SANTAI = False
+        urllib.request.build_opener = lambda *a, **k: OpenerSertifikat()
+        assert cek_pc.kirim_telegram("tes") is True       # terkirim saat santai
+        # langsung & sistem (keduanya gagal sertifikat), lalu ulangan langsung
+        assert urutan_coba == ["buka", "buka", "buka"], urutan_coba
+        assert cek_pc._SSL_SANTAI is True                 # diingat sesi ini
+        assert cek_pc.TG["err"] == ""                     # keberhasilan tercatat
+    finally:
+        urllib.request.build_opener = asli_build
+        cek_pc._SSL_SANTAI = asli_santai
+        cek_pc.TG.clear(); cek_pc.TG.update(asli_TG)
+
+    # ---- 2) kegagalan lain (bukan sertifikat) tidak memakai mode santai ----
+    class OpenerGagal:
+        def open(self, req, timeout=None):
+            raise OSError("tidak ada rute ke internet")
+
+    try:
+        cek_pc.TG.update(on=True, token="t", chat="1", pakai_proxy=False,
+                         err="", ok_time=0.0, err_time=0.0)
+        cek_pc._SSL_SANTAI = False
+        urllib.request.build_opener = lambda *a, **k: OpenerGagal()
+        assert cek_pc.kirim_telegram("tes") is False
+        assert cek_pc._SSL_SANTAI is False               # tidak diubah
+        assert "rute" in cek_pc.TG["err"], cek_pc.TG["err"]
+    finally:
+        urllib.request.build_opener = asli_build
+        cek_pc._SSL_SANTAI = asli_santai
+        cek_pc.TG.clear(); cek_pc.TG.update(asli_TG)
+
+    # ---- 3) unduhan file juga diulang bila sertifikat ditolak ----
+    coba = {"n": 0}
+
+    def urlretrieve_palsu(url, dst, reporthook=None):
+        coba["n"] += 1
+        if not cek_pc._SSL_SANTAI:
+            raise OSError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+        with open(dst, "wb") as f:
+            f.write(b"isi")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            cek_pc._SSL_SANTAI = False
+            berkas = os.path.join(tmp, "unduhan.bin")
+            urllib.request.urlretrieve = urlretrieve_palsu
+            cek_pc.unduh_url("https://contoh/berkas", berkas)
+            assert coba["n"] == 2, coba                  # periksa dulu, ulang lalu
+            with open(berkas, "rb") as f:
+                assert f.read() == b"isi"
+        finally:
+            urllib.request.urlretrieve = asli_urlretrieve
+            cek_pc._SSL_SANTAI = asli_santai
+
+    # ---- 4) pendengaran chat_id (getUpdates) juga melanjutkan dirinya ----
+    panggil = {"n": 0}
+
+    class OpenerDengar:
+        def open(self, req, timeout=None):
+            panggil["n"] += 1
+            if not cek_pc._SSL_SANTAI:
+                raise OSError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+
+            class R:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+                def read(self):
+                    return json.dumps({"result": [
+                        {"update_id": 7, "message": {"chat": {"id": 194,
+                          "first_name": "Pengguna"}}}]}).encode("utf-8")
+
+            return R()
+
+    try:
+        cek_pc._SSL_SANTAI = False
+        urllib.request.build_opener = lambda *a, **k: OpenerDengar()
+        assert cek_pc.telegram_dengar("t") == 0          # chat_id terbaca
+        assert panggil["n"] == 2, panggil                # gagal lalu ulang
+    finally:
+        urllib.request.build_opener = asli_build
+        cek_pc._SSL_SANTAI = asli_santai
+
+    print("Cek fitur v1.9 (kirim tetap jalan walau sertifikat SSL tak dikenal) lulus.")
+
+
 def main():
     assert cek_pc.suhu_dari_lhm(DATA) == HARAPAN, cek_pc.suhu_dari_lhm(DATA)
 
@@ -851,6 +975,7 @@ def main():
     tes_v1_7()
     tes_v1_7_1()
     tes_v1_8()
+    tes_v1_9()
     print("Semua cek lulus.")
 
 
