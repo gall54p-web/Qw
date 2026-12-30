@@ -5,6 +5,18 @@ jaringan, proses terberat) langsung dari browser HP/iPhone -
 lewat Wi-Fi lokal maupun dari mana saja lewat internet
 (tunnel Cloudflare gratis).
 
+v1.9 - perbaikan "gagal kirim ke Telegram: [SSL:
+CERTIFICATE_VERIFY_FAILED] certificate verify failed:
+self-signed certificate in certificate chain" (jaringan
+kantor/sekolah/hotspot/antivirus yang menyisipkan sertifikat
+sendiri): pengiriman Telegram kini otomatis dicoba ulang tanpa
+pemeriksaan sertifikat (dicatat di log; koneksi tetap terenkripsi
+HTTPS) supaya pesan tetap sampai - berlaku juga untuk pendengaran
+chat_id baru, unduhan file sensor/cloudflared, dan pembaruan
+otomatis; jaringan kantor bisa tetap terperiksa penuh dengan
+menaruh sertifikat akarnya sebagai file CA_SERTIFIKAT.pem di
+folder program.
+
 v1.8 - perbaikan "bot Telegram diam di satu PC, suhu mati di PC
 lain": config_telegram.txt kini terbaca benar apa pun format
 simpanan Notepadnya (UTF-8 BOM / Unicode dulu membuat token tidak
@@ -35,7 +47,9 @@ Fitur utama:
   dicoba lagi otomatis tiap 30 detik sampai terkirim; sejak v1.8
   config terbaca ulang tanpa restart, format simpanan Notepad apa
   pun terbaca, PC lewat proxy tetap bisa kirim, dan keadaan
-  Telegram (terkirim/gagal + sebabnya) tampil di dashboard
+  Telegram (terkirim/gagal + sebabnya) tampil di dashboard; sejak
+  v1.9 jaringan yang menyisipkan sertifikat SSL sendiri (kantor,
+  antivirus, hotspot) tidak lagi membuat pengiriman kandas
 - Browser di PC tidak dibuka otomatis saat program dinyalakan /
   dijalankan ulang setelah pembaruan (v1.4) - dashboard dipakai dari HP
 - cloudflared (tunnel Cloudflare) otomatis diganti versi terbaru
