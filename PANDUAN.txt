@@ -1,5 +1,5 @@
 ======================================================================
-  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.7)
+  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.7.1)
 ======================================================================
 
 APA INI?
@@ -9,6 +9,39 @@ suhu, jaringan, dan aplikasi paling berat) pada sebuah halaman
 web. Halaman itu bisa dibuka lewat Safari di iPhone, baik saat
 iPhone berada di Wi-Fi yang sama dengan PC, maupun dari mana
 saja lewat internet (mode tunnel).
+
+BARU DI VERSI 1.7.1  (perbaikan untuk PC yang internetnya lama siap)
+------------------------------------------------------------------
+1. ALAMAT IP PASTI SAMPAI KE TELEGRAM
+   Di PC yang internetnya lama terhubungnya (misalnya Wi-Fi butuh
+   beberapa menit setelah PC menyala), pesan alamat yang dikirim ke
+   bot Telegram saat program menyala sering gagal - dan dulu pesan
+   itu tidak pernah dicoba lagi, sehingga bot tidak pernah memberi
+   alamat IP. Sekarang pesan yang gagal dicoba lagi otomatis tiap
+   30 detik sampai benar-benar terkirim. Begitu internet siap,
+   alamat IP PC muncul di Telegram tanpa perlu apa pun.
+
+2. SENSOR SUHU TIDAK MATI LAGI KARENA INTERNET LAMBAR
+   File sensor suhu (LibreHardwareMonitor) diunduh dari internet
+   saat pertama kali dipakai. Di PC yang internetnya belum siap
+   saat program menyala, unduhan itu gagal - dan dulu sensor suhu
+   jadi mati seharian. Sekarang unduhan dicoba lagi otomatis tiap
+   beberapa menit sampai berhasil (tanpa jendela izin apa pun);
+   begitu file jadi, sensor dinyalakan sendiri. Kotak Suhu juga
+   kini menjelaskan bila penyebab suhu kosong adalah file yang
+   belum berhasil diunduh.
+
+3. PERIKSA .NET FRAMEWORK LEBIH ANDAL
+   Pemeriksaan .NET Framework 4.7.2 (syarat sensor suhu) kini
+   dibaca langsung dari registry Windows - instan dan pasti
+   terbaca. (Dulu lewat PowerShell, yang pada Windows 10 yang
+   baru menyala sering sekali lambat sehingga penyebab suhu
+   mati tidak ketahuan.)
+
+4. IP LOKAL TETAP TAMPIL WALAU INTERNET BELUM SIAP
+   Selama internet belum siap, alamat IP lokal tetap diambil dari
+   kartu Wi-Fi/LAN, jadi alamat_ip.txt dan dashboard tetap bisa
+   dipakai dari HP satu Wi-Fi, bukan tertulis "tidak terhubung".
 
 BARU DI VERSI 1.7
 -----------------
@@ -394,6 +427,12 @@ MASALAH UMUM
     - "butuh .NET Framework 4.7.2" -> pasang dulu dari
       dotnet.microsoft.com (gratis, pilih Runtime), lalu jalankan
       MULAI_CEK_PC.bat lagi.
+    - "file sensor belum bisa diunduh - internet belum siap"
+      (v1.7.1) -> tidak perlu apa-apa: program mengulang unduhannya
+      sendiri tiap beberapa menit dan menyalakan sensor begitu file
+      jadi. Ini biasa terjadi di PC yang internetnya lama
+      terhubungnya; tunggu saja dan periksa lagi beberapa menit
+      kemudian.
     - "aktif tapi belum ada sensor yang terbaca" -> bila diminta
       memasang PawnIO klik OK lalu tunggu 1-2 menit; bila tetap
       kosong, periksa antivirus (kadang memblokir driver pembaca
@@ -447,9 +486,13 @@ MASALAH UMUM
     - Pastikan token & chat_id terisi benar di config_telegram.txt
       (tanpa spasi tambahan, tanpa tanda kutip).
     - Tes koneksi:  python cek_pc.py --telegram-test
-    - Pastikan internet PC aktif. Beberapa jaringan kantor
-      memblokir Telegram; program tetap berjalan normal, hanya
-      pesannya yang tidak terkirim (dicoba lagi otomatis).
+    - Pastikan internet PC aktif. Sejak v1.7.1, bila internet belum
+      siap saat program menyala, pengiriman alamat dicoba lagi
+      otomatis tiap 30 detik sampai terkirim - di PC yang internetnya
+      lama terhubungnya, pesan bisa datang beberapa menit kemudian.
+      Beberapa jaringan kantor memblokir Telegram; program tetap
+      berjalan normal, hanya pesannya yang tidak terkirim (dicoba
+      lagi otomatis).
     - Sudah pernah tekan START / kirim pesan ke bot Anda? Bot
       tidak bisa mengirim bila Anda belum pernah memulai chat.
 
