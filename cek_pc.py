@@ -21,6 +21,29 @@ CARA PAKAI
   Periksa hubungan ke repo       : python cek_pc.py --cek-github
   Tes kirim pesan Telegram       : python cek_pc.py --telegram-test
 
+BARU DI VERSI 1.7.1  (perbaikan untuk PC yang internetnya lama siap)
+-------------------------------------------------------------------
+  - ALAMAT IP KINI PASTI SAMPAI KE TELEGRAM. Bila internet PC baru
+    menyala lama (mis. Wi-Fi butuh beberapa menit untuk terhubung),
+    pesan alamat yang gagal terkirim saat program menyala kini
+    dicoba lagi otomatis tiap 30 detik sampai benar-benar terkirim.
+    (Dulu: bila IP lokal tidak berubah, pesan yang gagal itu tidak
+    pernah dicoba lagi sehingga bot Telegram tidak pernah memberi
+    alamat IP.)
+  - SENSOR SUHU TIDAK LAGI MATI HANYA KARENA INTERNET LAMBAR.
+    File sensor (LibreHardwareMonitor) yang gagal diunduh saat
+    program menyala (internet belum siap) kini dicoba lagi otomatis
+    tiap beberapa menit tanpa batas, tanpa jendela izin apa pun;
+    begitu unduhan selesai, sensor dinyalakan sendiri. Kotak Suhu
+    juga kini menjelaskan bila penyebabnya file belum terunduh.
+  - PERIKSA .NET FRAMEWORK LEBIH ANDAL. Windows 10 yang baru
+    menyala sering menjalankan PowerShell sangat lambat sehingga
+    pemeriksaan .NET 4.7.2 (syarat sensor suhu) tidak sempat
+    memberi jawaban dan penyebab suhu mati tidak ketahuan. Kini
+    dibaca langsung dari registry Windows - instan dan pasti.
+  - Bila internet belum siap, alamat IP lokal tetap ditampilkan
+    (diambil dari kartu Wi-Fi/LAN), bukan "tidak terhubung".
+
 BARU DI VERSI 1.7
 -----------------
   - GRAFIK 24 JAM. Grafik CPU/RAM kini menampilkan 24 jam terakhir
@@ -129,7 +152,7 @@ except ImportError:
     print("    python -m pip install psutil")
     sys.exit(1)
 
-__version__ = "1.7"
+__version__ = "1.7.1"
 IS_WINDOWS = platform.system() == "Windows"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TUNNEL_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
@@ -215,15 +238,32 @@ def log(msg):
 
 
 def local_ip():
-    """Cari IP lokal PC (tanpa benar-benar mengirim paket)."""
+    """Cari IP lokal PC (tanpa benar-benar mengirim paket).
+
+    v1.7.1: cara utama (socket ke 8.8.8.8) butuh rute internet yang
+    sudah siap. Di PC yang internetnya lama terhubungnya, IP lokal
+    sebenarnya sudah ada sejak Wi-Fi/LAN tersambung - jadi bila cara
+    utama gagal, ambil dari daftar kartu jaringan (Wi-Fi/LAN) supaya
+    dashboard tetap bisa dibuka dari HP satu Wi-Fi.
+    """
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("8.8.8.8", 80))
         ip = s.getsockname()[0]
         s.close()
-        return ip
+        if ip and ip != "127.0.0.1":
+            return ip
     except Exception:
-        return "127.0.0.1"
+        pass
+    try:
+        for alamat in psutil.net_if_addrs().values():
+            for a in alamat:
+                if (a.family == socket.AF_INET and a.address != "127.0.0.1"
+                        and not a.address.startswith("169.254.")):
+                    return a.address
+    except Exception:
+        pass
+    return "127.0.0.1"
 
 
 def write_address_file(ip):
@@ -839,8 +879,11 @@ def atur_lhm():
     ET.ElementTree(akar).write(LHM_CONFIG, encoding="utf-8", xml_declaration=True)
 
 
-def unduh_lhm():
-    log("[i] Mengunduh LibreHardwareMonitor (gratis, sekali saja)...")
+def unduh_lhm(hening=False):
+    """Unduh LibreHardwareMonitor; hening=True tanpa mencetak kegagalan
+    (dipakai untuk mencoba lagi diam-diam saat internet belum siap)."""
+    if not hening:
+        log("[i] Mengunduh LibreHardwareMonitor (gratis, sekali saja)...")
     arsip = LHM_DIR + ".zip"
     try:
         urllib.request.urlretrieve(LHM_URL, arsip)
@@ -852,7 +895,8 @@ def unduh_lhm():
             z.extractall(LHM_DIR)
         return True
     except Exception as e:
-        log("[X] Gagal menyiapkan sensor suhu: %s" % e)
+        if not hening:
+            log("[X] Gagal menyiapkan sensor suhu: %s" % e)
         return False
     finally:
         if os.path.isfile(arsip):
@@ -882,9 +926,29 @@ def dotnet_release():
     di-update, .NET yang terpasang masih lebih tua sehingga LHM gagal
     menyala diam-diam - inilah penyebab suhu mati yang paling umum.
     None berarti tidak terbaca: jangan menghalangi, biarkan LHM mencoba.
+
+    v1.7.1: dibaca langsung dari registry lewat modul winreg - instan
+    dan pasti terbaca. (v1.7 memakai PowerShell; pada Windows 10 yang
+    baru menyala PowerShell sering sekali lambat, lebih dari batas
+    waktu 4 detik, sehingga pemeriksaan ini sering tidak memberi
+    jawaban dan penyebab suhu mati tidak ketahuan.)
     """
     if not IS_WINDOWS:
         return None
+    try:
+        import winreg
+        k = winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full",
+            0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
+        try:
+            nilai, _ = winreg.QueryValueEx(k, "Release")
+            return int(nilai)
+        finally:
+            k.Close()
+    except (ImportError, OSError, ValueError, TypeError):
+        pass
+    # cadangan: cara lama lewat PowerShell (PC tanpa modul winreg)
     out = ps_run("(Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\NET Framework"
                  " Setup\\NDP\\v4\\Full' -Name Release -ErrorAction SilentlyContinue)"
                  ".Release", 4.0)
@@ -917,27 +981,35 @@ def _restart_lhm(proses):
         return False
 
 
-def setup_suhu(otomatis=False):
+def setup_suhu(otomatis=False, hanya_siapkan=False):
     """Pasang (sekali) dan jalankan LibreHardwareMonitor.
 
     v1.7: kini memeriksa dulu .NET Framework, dan bila LibreHardwareMonitor
     memang sudah berjalan ia tidak langsung menyerah - web servernya
     diperiksa dan bila perlu LHM dinyalakan ulang dengan pengaturan benar.
+    v1.7.1: hanya_siapkan=True hanya memastikan file sensor siap
+    (terunduh + teratur) TANPA menjalankannya - dipakai untuk mencoba
+    unduhan berkali-kali saat internet PC baru menyala lama, tanpa
+    memunculkan jendela izin Windows.
     Kembalikan True bila sensor suhu berpeluang terbaca.
     """
     global SUHU_SEBAB
-    if otomatis:
+    if otomatis and not hanya_siapkan:
         log("[i] Suhu masih kosong - mencoba menyalakan sensor otomatis...")
     if not IS_WINDOWS:
-        log("[i] Langkah ini hanya untuk Windows.")
+        if not hanya_siapkan:
+            log("[i] Langkah ini hanya untuk Windows.")
         return False
     proses = lhm_proses()
     if proses:
         hasil, alasan = baca_suhu_lhm()
         if hasil or alasan == "kosong":
-            log("[i] LibreHardwareMonitor sudah berjalan.")
+            if not hanya_siapkan:
+                log("[i] LibreHardwareMonitor sudah berjalan.")
             SUHU_SEBAB = "" if hasil else alasan
             return True
+        if hanya_siapkan:
+            return True          # sudah terpasang; masalahnya di penyetelan
         log("[i] LibreHardwareMonitor berjalan tapi suhu tidak terbaca (%s)." % alasan)
         if _restart_lhm(proses):
             SUHU_SEBAB = ""
@@ -947,17 +1019,21 @@ def setup_suhu(otomatis=False):
     rel = dotnet_release()
     if rel is not None and rel < DOTNET_MIN:
         SUHU_SEBAB = "dotnet"
-        log("[X] Sensor suhu butuh .NET Framework 4.7.2 atau lebih baru;")
-        log("    yang terpasang di Windows ini lebih lama (Release=%s)." % rel)
-        log("    Pasang gratis dari:")
-        log("    https://dotnet.microsoft.com/download/dotnet-framework/net472")
-        log("    (pilih \"Runtime\" lalu jalankan filenya), setelah itu")
-        log("    jalankan MULAI_CEK_PC.bat lagi.")
+        if not hanya_siapkan:
+            log("[X] Sensor suhu butuh .NET Framework 4.7.2 atau lebih baru;")
+            log("    yang terpasang di Windows ini lebih lama (Release=%s)." % rel)
+            log("    Pasang gratis dari:")
+            log("    https://dotnet.microsoft.com/download/dotnet-framework/net472")
+            log("    (pilih \"Runtime\" lalu jalankan filenya), setelah itu")
+            log("    jalankan MULAI_CEK_PC.bat lagi.")
         return False
-    if not os.path.isfile(LHM_EXE) and not unduh_lhm():
+    if not os.path.isfile(LHM_EXE) and not unduh_lhm(hening=otomatis):
         SUHU_SEBAB = "unduh"
         return False
     atur_lhm()
+    if hanya_siapkan:
+        SUHU_SEBAB = ""     # file siap; menjalankannya menyusul (jendela izin)
+        return True
     log("[i] Klik YES pada jendela izin Windows.")
     log("    Jika ditanya memasang PawnIO, klik OK (driver gratis pembaca suhu CPU).")
     try:
@@ -1223,6 +1299,11 @@ class Monitor(threading.Thread):
                                 "pasang gratis dari dotnet.microsoft.com (cari "
                                 ".NET Framework 4.7.2, pilih Runtime), lalu "
                                 "jalankan MULAI_CEK_PC.bat lagi.")
+        elif sebab == "unduh":
+            self._temps_note = ("File sensor suhu belum bisa diunduh - internet "
+                                "di PC ini belum siap. Akan dicoba lagi otomatis "
+                                "tiap beberapa menit; suhu menyusul begitu "
+                                "internet siap.")
         elif sebab == "kosong":
             self._temps_note = ("LibreHardwareMonitor aktif tapi belum ada sensor "
                                 "yang terbaca. Bila diminta memasang PawnIO klik "
@@ -1254,13 +1335,24 @@ class Monitor(threading.Thread):
             # setelah menyala, lalu tiap +-10 menit, maksimal 3 kali per
             # sesi (setiap percobaan bisa memunculkan jendela izin Windows
             # - memang harus diklik YES supaya sensor boleh dibaca).
+            # v1.7.1: bila file sensor belum terunduh (penyebab paling
+            # sering: internet PC belum siap saat program menyala),
+            # unduhannya dicoba lagi tiap +-2,5 menit TANPA batas dan
+            # tanpa jendela izin; begitu file jadi, jadwal menyalakan
+            # sensor dimulai dari baru.
             if IS_WINDOWS and not self._temps:
                 kosong += 1
-                if kosong in (2, 22, 42):
-                    try:
+                try:
+                    if not os.path.isfile(LHM_EXE):
+                        if kosong % 5 == 2 and setup_suhu(otomatis=True,
+                                                         hanya_siapkan=True):
+                            log("[ok] File sensor suhu selesai disiapkan - "
+                                "menyalakannya otomatis...")
+                            kosong = 0   # file siap: jadwal nyalakan mulai baru
+                    elif kosong in (2, 22, 42):
                         setup_suhu(otomatis=True)
-                    except Exception:
-                        pass
+                except Exception:
+                    pass
             else:
                 kosong = 0
             time.sleep(TEMP_INTERVAL)
@@ -1327,7 +1419,13 @@ class Monitor(threading.Thread):
         """Tulis ulang alamat_ip.txt + QR bila IP atau alamat internet berubah."""
         ip = local_ip()
         key = (ip, TUNNEL_URL)
-        if key == self._addr_key and os.path.isfile(ADDR_FILE):
+        # v1.7.1: bila pesan alamat untuk kondisi sekarang belum berhasil
+        # terkirim ke Telegram (mis. internet belum siap saat program baru
+        # menyala), jangan berhenti memeriksa - telegram_alamat() mencoba
+        # mengirim lagi tiap 30 detik sampai berhasil, jadi alamat PC tetap
+        # sampai ke Telegram walau internetnya lama terhubungnya.
+        terkirim = (not TG["on"]) or (TG["last_key"] == key)
+        if key == self._addr_key and os.path.isfile(ADDR_FILE) and terkirim:
             return
         if ip != self.ip:
             log("[i] Alamat IP berubah: %s -> %s" % (self.ip, ip))
@@ -2556,6 +2654,12 @@ def main():
         if kirim_telegram(pesan_mulai(st, ip)):
             log("[i] Alamat lokal terkirim ke Telegram (chat %s)." % TG["chat"])
             TG["last_key"] = (ip, None)
+        else:
+            # v1.7.1: internet belum siap (PC ini internetnya lama
+            # terhubungnya) - jangan menyerah, alamat dicoba lagi
+            # otomatis tiap 30 detik sampai benar-benar terkirim.
+            log("[i] Internet belum siap - alamat PC akan dicoba dikirim")
+            log("    lagi ke Telegram otomatis sampai terkirim.")
         TG["siap"] = True
         # last_time sengaja tidak diisi: pesan alamat internet tidak
         # perlu menunggu jeda rate-limit 30 detik.
