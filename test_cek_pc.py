@@ -373,8 +373,138 @@ def tes_v1_7():
     assert cek_pc.DOTNET_MIN == 461808
 
     # ---- setup_suhu kini melaporkan berhasil/tidak (exit code .bat) ----
-    assert cek_pc.__version__ == "1.7"
+    # (nomor versi dicek di tes_v1_7_1)
     print("Cek fitur v1.7 (grafik 24 jam + deteksi .NET) lulus.")
+
+
+def tes_v1_7_1():
+    """Perbaikan untuk PC yang internetnya lama siapnya (v1.7.1)."""
+    import collections
+    assert cek_pc.__version__ == "1.7.1", cek_pc.__version__
+
+    # ---- 1) alamat IP tetap dicoba dikirim ke Telegram walau IP tidak
+    #         berubah sama sekali (dulu: pesan yang gagal saat menyala tidak
+    #         pernah dicoba lagi -> bot tidak pernah memberi alamat IP) ----
+    panggilan = {"n": 0, "internet": False}
+    asli_kirim = cek_pc.kirim_telegram
+    asli_TG = dict(cek_pc.TG)
+    asli_local_ip = cek_pc.local_ip
+    cek_pc.kirim_telegram = lambda teks: (panggilan.__setitem__("n", panggilan["n"] + 1)
+                                          and False) or panggilan["internet"]
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            cek_pc.ADDR_FILE = os.path.join(tmp, "alamat_ip.txt")
+            cek_pc.QR_FILE = os.path.join(tmp, "qr.png")
+            cek_pc.TG.update(on=True, siap=True, token="x", chat="123",
+                             last_key=None, last_time=0.0, err_time=0.0)
+            cek_pc.local_ip = lambda: "192.168.1.5"   # IP TIDAK berubah-ubah
+            m = cek_pc.Monitor()
+            m.update_address()                 # internet belum siap: gagal
+            assert panggilan["n"] == 1, panggilan
+            m.update_address()                 # masih dalam jeda 30 detik
+            assert panggilan["n"] == 1, panggilan
+            cek_pc.TG["last_time"] = 0.0       # 30 detik telah lewat
+            m.update_address()                 # v1.7 berhenti di sini; v1.7.1 coba lagi
+            assert panggilan["n"] == 2, panggilan
+            panggilan["internet"] = True       # internet akhirnya siap
+            cek_pc.TG["last_time"] = 0.0
+            m.update_address()
+            assert panggilan["n"] == 3, panggilan
+            assert cek_pc.TG["last_key"] == ("192.168.1.5", None), cek_pc.TG
+            cek_pc.TG["last_time"] = 0.0
+            m.update_address()                 # sudah terkirim: tidak mengirim lagi
+            assert panggilan["n"] == 3, panggilan
+    finally:
+        cek_pc.kirim_telegram = asli_kirim
+        cek_pc.local_ip = asli_local_ip
+        cek_pc.TG.clear(); cek_pc.TG.update(asli_TG)
+
+    # ---- 2) IP lokal tetap diketahui walau rute internet belum ada
+    #         (diambil dari kartu Wi-Fi/LAN) ----
+    class SoketGagal:
+        def __init__(self, *a, **k):
+            pass
+
+        def connect(self, *a, **k):
+            raise OSError("belum ada rute internet")
+
+        def close(self):
+            pass
+
+    Kartu = collections.namedtuple("Kartu", ["family", "address"])
+    asli_socket = cek_pc.socket.socket
+    asli_nia = cek_pc.psutil.net_if_addrs
+    try:
+        cek_pc.socket.socket = SoketGagal
+        cek_pc.psutil.net_if_addrs = lambda: {
+            "Loopback": [Kartu(cek_pc.socket.AF_INET, "127.0.0.1")],
+            "Wi-Fi": [Kartu(cek_pc.socket.AF_INET, "192.168.1.5")],
+            "Bluetooth": [Kartu(cek_pc.socket.AF_INET, "169.254.7.7")],
+        }
+        assert cek_pc.local_ip() == "192.168.1.5", cek_pc.local_ip()
+        cek_pc.psutil.net_if_addrs = lambda: {}   # tidak ada kartu aktif
+        assert cek_pc.local_ip() == "127.0.0.1"
+    finally:
+        cek_pc.socket.socket = asli_socket
+        cek_pc.psutil.net_if_addrs = asli_nia
+
+    # ---- 3) mode "hanya siapkan": unduh file sensor TANPA jendela izin;
+    #         .NET terlalu lama -> tidak mengunduh; file jadi -> bisa dijalankan ----
+    asli = {n: getattr(cek_pc, n) for n in ("IS_WINDOWS", "lhm_proses",
+                                            "dotnet_release", "unduh_lhm",
+                                            "atur_lhm", "SUHU_SEBAB")}
+    asli_startfile = getattr(os, "startfile", None)
+    unduh_panggil = []
+    nyala = {"dipanggil": False}
+    try:
+        cek_pc.IS_WINDOWS = True
+        cek_pc.lhm_proses = lambda: None
+        cek_pc.unduh_lhm = lambda hening=False: unduh_panggil.append(hening) or True
+        cek_pc.atur_lhm = lambda: None
+
+        def startfile_palsu(jalur):
+            nyala["dipanggil"] = True
+        os.startfile = startfile_palsu            # hanya di Windows; aman di uji
+
+        # .NET 4.7.2 belum terpasang: berhenti, file tidak diunduh
+        cek_pc.dotnet_release = lambda: 460000
+        assert cek_pc.setup_suhu(otomatis=True, hanya_siapkan=True) is False
+        assert cek_pc.SUHU_SEBAB == "dotnet" and unduh_panggil == []
+
+        # .NET terpasang, internet belum siap lalu berhasil: file disiapkan
+        # TANPA menjalankan LHM (tidak memunculkan jendela izin)
+        cek_pc.dotnet_release = lambda: 461808
+        assert cek_pc.setup_suhu(otomatis=True, hanya_siapkan=True) is True
+        assert unduh_panggil == [True] and not nyala["dipanggil"]
+        assert cek_pc.SUHU_SEBAB == ""     # sebab lama ('dotnet') sudah bersih
+
+        # mode penuh: kini LHM memang dijalankan
+        assert cek_pc.setup_suhu(otomatis=True) is True
+        assert nyala["dipanggil"]
+    finally:
+        for n, v in asli.items():
+            setattr(cek_pc, n, v)
+        if asli_startfile is None:
+            del os.startfile
+        else:
+            os.startfile = asli_startfile
+
+    # ---- 4) kotak Suhu menjelaskan bila file sensor belum terunduh ----
+    asli2 = {n: getattr(cek_pc, n) for n in ("IS_WINDOWS", "SUHU_SEBAB",
+                                             "baca_suhu_lhm", "ps_json")}
+    try:
+        cek_pc.IS_WINDOWS = True
+        cek_pc.SUHU_SEBAB = "unduh"
+        cek_pc.baca_suhu_lhm = lambda: ([], "mati")
+        cek_pc.ps_json = lambda cmd, timeout=4.0: None
+        m = cek_pc.Monitor()
+        assert m.read_temperatures() == []
+        assert "belum bisa diunduh" in m._temps_note, m._temps_note
+    finally:
+        for n, v in asli2.items():
+            setattr(cek_pc, n, v)
+
+    print("Cek fitur v1.7.1 (IP pasti terkirim + sensor suhu tangguh) lulus.")
 
 
 def main():
@@ -434,6 +564,7 @@ def main():
 
         # alamat_ip.txt ikut berubah saat IP berubah
         monitor = cek_pc.Monitor()
+        asli_local_ip = cek_pc.local_ip
         for ip in ("192.168.1.5", "192.168.1.77", "127.0.0.1"):
             cek_pc.local_ip = lambda ip=ip: ip
             monitor.update_address()
@@ -441,6 +572,7 @@ def main():
                 teks = f.read()
             assert (ip if ip != "127.0.0.1" else "tidak terhubung") in teks, teks
             assert monitor.ip == ip
+        cek_pc.local_ip = asli_local_ip      # pulihkan untuk tes berikutnya
 
         # v1.3: analisa tersimpan ke file dan bisa dimuat kembali
         cek_pc.analisa_catat(monitor.analisa,
@@ -459,6 +591,7 @@ def main():
     tes_v1_5()
     tes_v1_6()
     tes_v1_7()
+    tes_v1_7_1()
     print("Semua cek lulus.")
 
 
