@@ -866,7 +866,7 @@ def tes_v1_9():
                 def read(self):
                     return json.dumps({"result": [
                         {"update_id": 7, "message": {"chat": {"id": 194,
-                          "first_name": "Pengguna"}}}]}).encode("utf-8")
+                          "first_name": "Pengguna"}}}]})
 
             return R()
 
@@ -1016,145 +1016,55 @@ def tes_v1_9_1():
     print("Cek fitur perbaikan v1.9.1 (LHM dari folder lain tanpa crash) lulus.")
 
 
-def tes_v1_10():
-    """v1.10: LAN pusat/anak - /pc di bot, anak terpantau di dashboard
-    pusat (pemilih PC), berkas .bat firewall dibuat sendiri."""
-    assert cek_pc.__version__ == "1.10", cek_pc.__version__
-    asli_LAN = {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list)
-                    else v) for k, v in cek_pc.LAN.items() if k != "kunci"}
-    asli_mon = cek_pc.MONITOR
+def tes_v1_11():
+    """v1.11: fitur LAN pusat/anak (v1.10) sudah dicabut seluruhnya -
+    tidak ada lagi simbol, endpoint, teks dashboard, atau berkas
+    yang berbau LAN di kedua berkas program."""
+    assert cek_pc.__version__ == "1.11", cek_pc.__version__
 
-    # ---- 1) /pc di bot: pusat + semua anak, umur laporan, saring nama ----
+    # ---- 1) tidak ada lagi simbol LAN di namespace program ----
+    for nama in ("LAN", "LAN_PORT_HTTP", "LAN_PORT_SIAR", "LAN_FILE_PUSAT",
+                 "LAN_STATUS_FILE", "LAN_DETAK_JEDA", "LAN_FILE_BOLEH",
+                 "IZIN_FIREWALL_ISI",
+                 "lan_loop", "lan_status_teks", "lan_daftar_pc",
+                 "lan_detak_sekali", "lan_simpan_status", "lan_muat_status",
+                 "lan_cek_versi_pusat", "lan_pasang_dari_pusat",
+                 "lan_kirim_laporan", "lan_pusat_aktif", "lan_versi_pusat",
+                 "lan_manifest", "tulis_izin_firewall",
+                 "status_singkat", "durasi_teks", "umur_teks",
+                 "status_semua_pc", "telegram_jawab_perintah",
+                 "telegram_perintah_loop"):
+        assert not hasattr(cek_pc, nama), nama
+
+    # ---- 2) sumber kedua berkas tidak lagi memuat penanda LAN ----
+    folder = os.path.dirname(os.path.abspath(cek_pc.__file__))
+    with open(os.path.join(folder, "cek_pc.py"), encoding="utf-8") as f:
+        src1 = f.read()
+    with open(os.path.join(folder, "cek_pc_b.py"), encoding="utf-8") as f:
+        src2 = f.read()
+    for penanda in ("/lan/", "/api/pcs", "pcsel", "pcbar", "cekpc_pc",
+                    "lan_detak", "status_anak", "telegram_perintah_loop",
+                    "lan_status_teks", "PERAN.txt", "IZIN_FIREWALL"):
+        assert penanda not in src2, penanda
+    for penanda in ("/lan/", "/api/pcs", "pcsel", "pcbar", "lan_detak",
+                    "telegram_perintah_loop", "lan_status_teks"):
+        assert penanda not in src1, penanda
+
+    # ---- 3) pesan mulai & file alamat kembali tanpa LAN / /pc ----
+    pesan = cek_pc.pesan_mulai({}, "127.0.0.1")
+    assert "/pc" not in pesan, pesan
+    asli_addr = cek_pc.ADDR_FILE
     try:
-        cek_pc.LAN["status_anak"] = {
-            "anak-a": {"nama": "ANAK-A", "teks": "ANAK-A\nCPU 5%", "t": time.time()},
-            "anak-b": {"nama": "ANAK-B", "teks": "ANAK-B\nCPU 90%",
-                       "t": time.time() - 2 * 3600},
-        }
-        jawab = cek_pc.telegram_jawab_perintah("/pc")
-        assert "ANAK-A" in jawab and "ANAK-B" in jawab and "pusat" in jawab, jawab
-        assert "baru saja" in jawab and "2 jam lalu" in jawab, jawab
-        assert "CPU 5%" in jawab and "CPU 90%" in jawab, jawab
-        satu = cek_pc.telegram_jawab_perintah("/pc ANAK-B")
-        assert "ANAK-B" in satu and "ANAK-A" not in satu, satu
-        kosong = cek_pc.telegram_jawab_perintah("/pc xyz")
-        assert "Tidak ada PC yang cocok" in kosong, kosong
-        bantuan = cek_pc.telegram_jawab_perintah("/help")
-        assert "/pc" in bantuan and "help" not in bantuan[:20], bantuan
-        assert cek_pc.telegram_jawab_perintah("halo") == ""  # bukan perintah
-    finally:
-        cek_pc.LAN["status_anak"] = asli_LAN.get("status_anak", {})
-
-    # ---- 2) alur detak -> dashboard: server pusat sungguhan di localhost ----
-    snap = {"hostname": "ANAK-A", "os": "Windows 11", "uptime": 3600,
-            "cpu": {"percent": 7.0, "per_core": [3.0, 11.0], "freq_mhz": 2600},
-            "cpu_name": "Intel i5", "ram": {"percent": 41.0, "used": 6.5e9,
-                                            "total": 16e9, "swap_percent": 3},
-            "temps": [], "temps_note": "tidak ada", "disks": [],
-            "net": {"ip": "192.168.1.7", "down": 1000, "up": 200},
-            "telegram": "aktif", "lan": "anak", "processes": []}
-
-    def buka(path, data=None):
-        req = urllib.request.Request("http://127.0.0.1:%d%s" % (port, path), data=data)
-        with urllib.request.urlopen(req, timeout=6) as r:
-            return r.read()
-
-    asli_status_file = cek_pc.LAN_STATUS_FILE
-    with tempfile.TemporaryDirectory() as tmp:
-        cek_pc.LAN_STATUS_FILE = os.path.join(tmp, "lan_status.json")
-        server = ThreadingHTTPServer(("127.0.0.1", 0), cek_pc.Handler)
-        port = server.server_address[1]
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            # anak mengirim detak (teks + snapshot lengkap) ke pusat
-            isi = json.dumps({"nama_pc": "ANAK-A", "teks": "ANAK-A\nCPU 7%",
-                              "status": snap}).encode("utf-8")
-            assert json.loads(buka("/lan/detak", data=isi).decode("utf-8"))["ok"] is True
-
-            # pemilih PC di dashboard: pusat + anak beserta umurnya
-            d = json.loads(buka("/api/pcs").decode("utf-8"))
-            assert d["pusat"] and len(d["anak"]) == 1, d
-            assert d["anak"][0]["key"] == "anak-a" and d["anak"][0]["nama"] == "ANAK-A", d
-            assert d["anak"][0]["umur"] == "baru saja", d
-
-            # dashboard memantau anak: snapshot anak + tanda umur
-            s = json.loads(buka("/api/stats?pc=ANAK-A").decode("utf-8"))
-            assert s["hostname"] == "ANAK-A" and s["cpu"]["percent"] == 7.0, s
-            assert s["peran"] == "anak" and s["pc"] == "ANAK-A" and s["umur"] >= 0, s
-
-            # pusat sendiri tetap LIVE (tanpa ?pc=)
-            m = cek_pc.Monitor()
-            m._tick()
-            cek_pc.MONITOR = m
-            me = json.loads(buka("/api/stats").decode("utf-8"))
-            assert me.get("hostname") and "peran" not in me, me
-
-            # anak yang tak dikenal -> 404 jelas
-            try:
-                buka("/api/stats?pc=tidak-ada")
-                assert False, "harus 404"
-            except urllib.error.HTTPError as e:
-                assert e.code == 404, e
-
-            # server berkas pusat: version.txt + manifest + file dengan SHA-1
-            assert buka("/lan/version.txt").decode("utf-8").strip()
-            man = json.loads(buka("/lan/manifest").decode("utf-8"))
-            nama_berkas = [b["nama"] for b in man["berkas"]]
-            assert "cek_pc.py" in nama_berkas and "version.txt" in nama_berkas, nama_berkas
-            with open(os.path.join(os.path.dirname(os.path.abspath(cek_pc.__file__)),
-                                   "version.txt"), "rb") as f:
-                isi_v = f.read()
-            assert buka("/lan/file/version.txt") == isi_v
-            sha = hashlib.sha1(isi_v).hexdigest()
-            entri = [b for b in man["berkas"] if b["nama"] == "version.txt"][0]
-            assert entri["sha1"] == sha and entri["ukuran"] == len(isi_v), entri
-        finally:
-            cek_pc.MONITOR = asli_mon
-            server.shutdown()
-            server.server_close()
-            cek_pc.LAN_STATUS_FILE = asli_status_file
-            cek_pc.LAN["status_anak"] = asli_LAN.get("status_anak", {})
-
-    # ---- 3) status anak tahan restart pusat (termasuk snapshotnya) ----
-    with tempfile.TemporaryDirectory() as tmp:
-        asli_file = cek_pc.LAN_STATUS_FILE
-        try:
-            cek_pc.LAN_STATUS_FILE = os.path.join(tmp, "lan_status.json")
-            cek_pc.LAN["status_anak"] = {
-                "anak-a": {"nama": "ANAK-A", "teks": "CPU 5%",
-                           "status": {"hostname": "ANAK-A", "cpu": {"percent": 5}},
-                           "t": time.time()}}
-            cek_pc.lan_simpan_status()
-            cek_pc.LAN["status_anak"] = {}
-            cek_pc.lan_muat_status()
-            d = cek_pc.LAN["status_anak"]["anak-a"]
-            assert d["nama"] == "ANAK-A" and d["teks"] == "CPU 5%", d
-            assert d["status"]["hostname"] == "ANAK-A", d
-        finally:
-            cek_pc.LAN_STATUS_FILE = asli_file
-            cek_pc.LAN["status_anak"] = asli_LAN.get("status_anak", {})
-
-    # ---- 4) IZIN_FIREWALL_LAN.bat dibuat sendiri bila belum ada ----
-    with tempfile.TemporaryDirectory() as tmp:
-        asli_base = cek_pc.BASE_DIR
-        try:
-            cek_pc.BASE_DIR = tmp
-            cek_pc.tulis_izin_firewall()
-            jalur = os.path.join(tmp, "IZIN_FIREWALL_LAN.bat")
-            assert os.path.isfile(jalur), "berkas .bat firewall belum dibuat"
-            with open(jalur, encoding="utf-8") as f:
+        with tempfile.TemporaryDirectory() as tmp:
+            cek_pc.ADDR_FILE = os.path.join(tmp, "alamat_ip.txt")
+            cek_pc.write_address_file("127.0.0.1")
+            with open(cek_pc.ADDR_FILE, encoding="utf-8") as f:
                 isi = f.read()
-            assert "8900-8909" in isi and "8901" in isi and "advfirewall" in isi, isi
-            cek_pc.tulis_izin_firewall()          # sudah ada: tidak ditimpa
-            with open(jalur, encoding="utf-8") as f:
-                assert f.read() == isi
-        finally:
-            cek_pc.BASE_DIR = asli_base
+            assert "LAN" not in isi, isi
+    finally:
+        cek_pc.ADDR_FILE = asli_addr
 
-    # ---- 5) detak anak cukup sering supaya dashboard pusat segar ----
-    assert cek_pc.LAN_DETAK_JEDA <= 120.0, cek_pc.LAN_DETAK_JEDA
-
-    print("Cek fitur v1.10 (LAN pusat/anak + pemilih PC di dashboard) lulus.")
+    print("Cek fitur v1.11 (fitur LAN pusat/anak sudah dicabut) lulus.")
 
 
 def main():
@@ -1252,7 +1162,7 @@ def main():
     tes_v1_8()
     tes_v1_9()
     tes_v1_9_1()
-    tes_v1_10()
+    tes_v1_11()
     print("Semua cek lulus.")
 
 
