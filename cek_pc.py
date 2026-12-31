@@ -607,7 +607,7 @@ TEMPLATE_GITHUB = """\
 #      -> Fine-grained tokens -> Generate new token
 #   3. Repository access : Only select repositories -> gall54p-web/Qw
 #      Permissions       : Contents -> Read-only
-#   4. Salin token (berawalan ghp_) ke baris di bawah, lalu simpan.
+#   4. Salin token (berawalan ghp_) ke barisan di bawah, lalu simpan.
 #
 # Token hanya dikirim ke github.com, tidak ke pihak lain, dan tidak
 # pernah ikut terunggah ke repo. Bila dikosongkan, pembaruan otomatis
@@ -1397,7 +1397,7 @@ def dotnet_release():
         import winreg
         k = winreg.OpenKey(
             winreg.HKEY_LOCAL_MACHINE,
-            r"SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full",
+            r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full",
             0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
         try:
             nilai, _ = winreg.QueryValueEx(k, "Release")
@@ -1588,7 +1588,7 @@ def analisa_bersihkan(data, now):
 def analisa_ringkas(data, now):
     """Ringkasan 24 jam: aplikasi terberat menurut CPU dan RAM."""
     jumlah = {}      # nama -> [cpu_jumlah, cpu_puncak, n_sampel]
-    memori = {}      # nama -> em_jumlah, mem_puncak]
+    memori = {}      # nama -> [mem_jumlah, mem_puncak]
     aktif = {}       # nama -> berapa jam tercatat
     for bucket in data["bucket"].values():
         for nama, b in bucket.items():
