@@ -5,6 +5,17 @@ jaringan, proses terberat) langsung dari browser HP/iPhone -
 lewat Wi-Fi lokal maupun dari mana saja lewat internet
 (tunnel Cloudflare gratis).
 
+v1.12 - kartu "Kesehatan Komponen" di dashboard: satu kesimpulan
+SEHAT / WASPADA / KRITIS untuk seluruh komponen PC (CPU, RAM,
+kapasitas penyimpanan, kesehatan disk fisik/SMART, suhu, GPU,
+baterai, jaringan + internet, lama menyala), diperiksa otomatis
+tiap 1 menit; komponen yang kritis (disk rusak, suhu menahun,
+RAM penuh, jaringan putus, dsb.) langsung dikabarkan ke bot
+Telegram (pengingat ulang paling cepat 1 jam sekali selama masih
+kritis, dan kabar "pulih" saat semua kembali sehat); laporan
+harian 24 jam kini membawa kesimpulan kesehatan. Dirancang untuk
+PC yang menyala 24 jam.
+
 v1.11 - fitur LAN pusat/anak (v1.10) dicabut seluruhnya: tanpa server
 LAN, siaran UDP, PERAN.txt, IZIN_FIREWALL_LAN.bat, perintah /pc, dan
 pemilih PC di dashboard. Tiap PC kembali berdiri sendiri - laporan
@@ -47,6 +58,11 @@ Fitur utama:
   60 menit (v1.7; satu titik 24 jam = rata-rata per menit, pilihan
   rentang diingat di HP). Sumbu waktu memakai jam PC agar benar
   walau jam HP/PC berbeda (v1.5)
+- Kesehatan komponen (v1.12): satu kartu meringkas kesehatan
+  seluruh komponen - CPU, RAM, penyimpanan, disk fisik (SMART),
+  suhu, GPU, baterai, jaringan/internet, lama menyala - dengan
+  status SEHAT/WASPADA/KRITIS per komponen, diperiksa ulang tiap
+  1 menit, dan siaga Telegram bila ada komponen yang kritis
 - 10 proses paling berat
 - PIN opsional untuk mengamankan dashboard
 - Alamat PC otomatis dikirim ke bot Telegram setiap dinyalakan
@@ -108,8 +124,8 @@ bisa dihubungi).
 ## File
 - `cek_pc.py`            : program utama, bagian 1 (Python 3.7+,
   butuh psutil)
-- `cek_pc_b.py`          : program utama, bagian 2 (LAN, dashboard,
-  dll; dimuat cek_pc.py - selalu diperbarui bersama)
+- `cek_pc_b.py`          : program utama, bagian 2 (dashboard,
+  tunnel, dll; dimuat cek_pc.py - selalu diperbarui bersama)
 - `version.txt`          : nomor versi terbaru
 - `PANDUAN.txt`          : panduan lengkap
 - `MULAI_CEK_PC.bat`     : menjalankan (Windows)
