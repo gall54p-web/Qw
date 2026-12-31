@@ -18,6 +18,66 @@ LAN_FILE_BOLEH = ("cek_pc.py", "cek_pc_b.py", "version.txt",
                   "MULAI_CEK_PC.bat", "STOP_CEK_PC.bat", "README.md",
                   "PANDUAN.txt", "test_cek_pc.py", "IZIN_FIREWALL_LAN.bat")
 
+# Isi IZIN_FIREWALL_LAN.bat yang dibuatkan program bila belum ada (v1.10).
+# Pembaruan dari GitHub hanya mengganti berkas .py, jadi berkas .bat ini
+# ditulis sendiri oleh program sekali saja - begitu ada, pusat juga
+# menyajikannya ke PC anak lewat LAN (masuk LAN_FILE_BOLEH).
+IZIN_FIREWALL_ISI = """@echo off
+setlocal EnableExtensions
+chcp 65001 >nul
+title IZIN FIREWALL LAN - CekPC (pusat/anak)
+cd /d "%~dp0"
+
+echo ==============================================================
+echo   IZIN FIREWALL LAN untuk CekPC   (dijalankan SEKALI saja)
+echo ==============================================================
+echo   Membuka di Windows Firewall:
+echo     TCP 8900-8909 : pusat - server pembaruan + laporan anak
+echo     UDP 8901      : siaran "aku pusat" di LAN
+echo ==============================================================
+echo.
+
+net session >nul 2>nul
+if errorlevel 1 (
+    echo [X] Harus dijalankan sebagai administrator.
+    echo     Klik kanan berkas ini, lalu pilih "Run as administrator".
+    echo.
+    pause
+    exit /b 1
+)
+
+netsh advfirewall firewall delete rule name="CekPC Pusat TCP 8900" >nul 2>nul
+netsh advfirewall firewall delete rule name="CekPC Siaran UDP 8901" >nul 2>nul
+netsh advfirewall firewall add rule name="CekPC Pusat TCP 8900" dir=in action=allow protocol=TCP localport=8900-8909 profile=any >nul
+netsh advfirewall firewall add rule name="CekPC Siaran UDP 8901" dir=in action=allow protocol=UDP localport=8901 profile=any >nul
+if errorlevel 1 (
+    echo [X] Gagal menambah aturan firewall. Coba lagi sebagai administrator.
+    echo.
+    pause
+    exit /b 1
+)
+
+echo [ok] Aturan firewall terpasang. PC lain di LAN sekarang bisa
+echo     menemukan pusat ini dan mengambil pembaruan darinya.
+echo.
+echo     Bila PC lain tetap tidak menemukan pusat: pastikan jaringan
+echo     itu bertanda "Private" (bukan "Public") di Windows.
+echo.
+pause
+"""
+
+
+def tulis_izin_firewall():
+    """v1.10: buatkan IZIN_FIREWALL_LAN.bat bila belum ada (lihat atas)."""
+    jalur = os.path.join(BASE_DIR, "IZIN_FIREWALL_LAN.bat")
+    if os.path.isfile(jalur):
+        return
+    try:
+        with open(jalur, "w", encoding="utf-8") as f:
+            f.write(IZIN_FIREWALL_ISI)
+    except OSError:
+        pass
+
 
 def lan_versi_pusat():
     """Nomor versi yang disajikan pusat ini (isi version.txt / versi program)."""
@@ -257,10 +317,15 @@ def lan_anak_kosongkan():
 
 
 def lan_simpan_status():
-    """Pusat: simpan laporan status anak ke file (tahan restart)."""
+    """Pusat: simpan laporan status anak ke file (tahan restart).
+
+    v1.10: snapshot lengkap ikut disimpan, jadi setelah pusat restart
+    pun dashboard masih punya data terakhir tiap anak.
+    """
     with LAN["kunci"]:
         anak = {k: {"nama": v.get("nama") or k,
                     "teks": v.get("teks") or "",
+                    "status": v.get("status") if isinstance(v.get("status"), dict) else None,
                     "t": v.get("t") or 0.0}
                 for k, v in LAN["status_anak"].items()}
     try:
@@ -289,21 +354,44 @@ def lan_muat_status():
                 continue
             LAN["status_anak"][str(k)[:40]] = {
                 "nama": str(v.get("nama") or k)[:40],
-                "teks": str(v.get("teks") or "")[:1900], "t": t}
+                "teks": str(v.get("teks") or "")[:1900],
+                "status": v.get("status") if isinstance(v.get("status"), dict) else None,
+                "t": t}
+
+
+def lan_daftar_pc():
+    """Daftar PC yang terpantau pusat ini, untuk pemilih PC di dashboard.
+
+    v1.10: kembalikan {"pusat": nama, "anak": [{"key","nama","umur"}]}.
+    Urut dari yang laporannya paling segar; dipakai /api/pcs.
+    """
+    nama = platform.node() or "PC"
+    with LAN["kunci"]:
+        anak = {k: dict(v) for k, v in LAN["status_anak"].items()}
+    daftar = [{"key": k, "nama": d.get("nama") or k,
+               "umur": umur_teks(time.time() - (d.get("t") or 0))}
+              for k, d in sorted(anak.items(),
+                                 key=lambda x: x[1].get("t") or 0, reverse=True)]
+    return {"pusat": nama, "anak": daftar}
 
 
 def lan_detak_sekali():
-    """Anak: kirim kondisi singkat PC ini ke pusat (tiap beberapa menit).
+    """Anak: kirim kondisi PC ini ke pusat (tiap +-1 menit).
 
     Pusat menyimpan laporan terakhir tiap anak, jadi perintah /pc di
-    bot Telegram selalu punya data segar dari semua PC.
+    bot Telegram selalu punya data segar dari semua PC. Detak juga
+    membawa snapshot lengkap (CPU, RAM, suhu, disk, proses) supaya
+    anak bisa dipantau dari dashboard pusat - termasuk dashboard
+    internet pusat yang dibuka dari HP (v1.10).
     """
     p = lan_pusat_aktif()
     if not p:
         return False
     try:
+        status = MONITOR.snapshot() if MONITOR else None
         data = json.dumps({"nama_pc": platform.node() or "PC",
-                           "teks": status_singkat()[:1900]}).encode("utf-8")
+                           "teks": status_singkat()[:1900],
+                           "status": status}).encode("utf-8")
         balasan = lan_http("http://%s:%d/lan/detak" % (p["ip"], p["port"]),
                            data=data, timeout=6)
         return bool(json.loads(balasan.decode("utf-8")).get("ok"))
@@ -788,6 +876,12 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
   border:1px solid rgba(255,93,93,.4);padding:9px 12px;border-radius:12px;
   font-size:12.5px;margin-bottom:12px}
 .hidden{display:none}
+#pcbar{margin:-4px 0 12px}
+#pcsel{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:12px;
+  color:var(--txt);padding:11px 12px;font-size:13.5px;font-weight:600;font-family:inherit;
+  outline:none;appearance:none;-webkit-appearance:none;cursor:pointer}
+.live.anak{background:rgba(255,180,84,.15);color:var(--amber)}
+.live.anak .dot{background:var(--amber);animation:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;
   padding:14px 14px 12px;margin-bottom:12px}
 .sec{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
@@ -858,10 +952,12 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
     <h1>Cek Kondisi PC</h1>
     <div id="sub" class="dim">memuat data...</div>
   </div>
-  <div class="live"><span class="dot"></span>LIVE</div>
+  <div class="live" id="live"><span class="dot"></span><span id="livetxt">LIVE</span></div>
 </header>
 
 <div id="offline" class="offline hidden">Koneksi ke PC terputus. Mencoba lagi...</div>
+
+<div id="pcbar" class="hidden"><select id="pcsel" onchange="setPC(this.value)"></select></div>
 
 <section class="card" id="card-cpu">
   <div class="sec"><h2>CPU</h2><span class="note" id="cpu-sub"></span></div>
@@ -881,7 +977,7 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
   <div class="sub" id="ram-sub">-</div>
 </section>
 
-<section class="card">
+<section class="card" id="kartu-grafik">
   <div class="sec"><h2>Grafik CPU &amp; RAM</h2>
     <span class="rng">
       <button id="rg24" type="button" onclick="setRange('24')">24 jam</button><button id="rg60" type="button" onclick="setRange('60')">60 mnt</button>
@@ -922,7 +1018,7 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
   <div class="plist" id="plist"></div>
 </section>
 
-<section class="card">
+<section class="card" id="kartu-analisa">
   <div class="sec"><h2>Analisa 24 Jam</h2><span class="note" id="an-sub">mengumpulkan data...</span></div>
   <div class="sub" style="margin-bottom:6px">Terberat CPU (rata-rata saat aktif)</div>
   <div class="plist" id="ancpu"></div>
@@ -934,7 +1030,7 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
 
 <script>
 var $=function(id){return document.getElementById(id)};
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){
+function esc(s){return String(s).replace(/[&<>]/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function fmtSize(b){b=b||0;
   return b>=1073741824?(b/1073741824).toFixed(1)+' GB':(b/1048576).toFixed(0)+' MB';}
@@ -944,6 +1040,37 @@ function fmtUp(s){s=Math.max(0,Math.floor(s||0));
   var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
   return d>0?d+' hari '+h+' jam':(h>0?h+' jam '+m+' mnt':m+' mnt');}
 function cls(p){return p>=85?'crit':(p>=60?'warn':'');}
+
+// v1.10: pemilih PC - pantau pusat ini (LIVE) atau salah satu anak di LAN
+// (snapshot terakhir yang dilaporkan anak ke pusat tiap +-1 menit).
+// Pilihan diingat di HP, seperti pilihan rentang grafik.
+var PC='';
+try{PC=localStorage.getItem('cekpc_pc')||''}catch(e){}
+function umur(s){s=Math.max(0,s|0);
+  if(s<120)return'baru saja';if(s<5400)return Math.round(s/60)+' mnt lalu';
+  if(s<129600)return Math.round(s/3600)+' jam lalu';return Math.round(s/86400)+' hari lalu';}
+function badges(d){var lv=$('live'),tx=$('livetxt');if(!lv||!tx)return;
+  if(d&&d.peran==='anak'){lv.classList.add('anak');
+    tx.textContent='ANAK · '+(d.umur!=null?umur(d.umur):'...');
+  }else{lv.classList.remove('anak');tx.textContent='LIVE';}}
+function gonta(){var a=PC!=='';   // grafik & analisa hanya milik PC pusat ini
+  var g=$('kartu-grafik'),n=$('kartu-analisa');
+  if(g)g.classList.toggle('hidden',a);
+  if(n)n.classList.toggle('hidden',a);}
+function setPC(v){PC=v;try{localStorage.setItem('cekpc_pc',v)}catch(e){}
+  gonta();tick();tickH();tickA();}
+function tickP(){j('/api/pcs').then(function(d){
+  var s=$('pcsel'),b=$('pcbar');if(!s||!b)return;
+  var n=(d.anak||[]).length,h='',i,a;
+  h='<option value="">'+esc(d.pusat||'PC ini')+' · pusat</option>';
+  for(i=0;i<n;i++){a=d.anak[i];
+    h+='<option value="'+esc(a.key)+'">'+esc(a.nama)+' · anak ('+esc(a.umur)+')</option>';}
+  s.innerHTML=h;s.value=PC;
+  if(PC&&s.value!==PC){          // anak itu sudah tidak ada: kembali ke pusat
+    PC='';try{localStorage.setItem('cekpc_pc','')}catch(e){}
+    s.value='';gonta();tick();}
+  b.classList.toggle('hidden',!n);   // tanpa anak: pemilih disembunyikan
+}).catch(function(){});}
 
 function render(s){
   $('sub').textContent=s.hostname+' - '+s.os;
@@ -1008,8 +1135,8 @@ function setRange(m){MODE=m;try{localStorage.setItem('cekpc_rg',m)}catch(e){}
   if(b)b.className=MODE==='60'?'on':'';})();
 function j(u){return fetch(u,{cache:'no-store'}).then(function(r){
   if(!r.ok)throw 0;return r.json();});}
-function tick(){j('/api/stats').then(function(d){
-  render(d);$('offline').classList.add('hidden');
+function tick(){j('/api/stats'+(PC?'?pc='+encodeURIComponent(PC):'')).then(function(d){
+  render(d);badges(d);$('offline').classList.add('hidden');
 }).catch(function(){$('offline').classList.remove('hidden');});}
 function tickH(){j('/api/history').then(function(d){H=d;draw();}).catch(function(){});}
 
@@ -1109,7 +1236,8 @@ window.addEventListener('resize',draw);
 setInterval(tick,2000);
 setInterval(tickH,7000);
 setInterval(tickA,60000);
-tick();tickH();tickA();
+setInterval(tickP,10000);
+tick();tickH();tickA();tickP();gonta();
 </script>
 </body>
 </html>
@@ -1208,7 +1336,37 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._send(200, PAGE_HTML)
             return
+        if path == "/api/pcs":
+            # v1.10: daftar PC yang terpantau (pusat + anak) untuk pemilih
+            # PC di dashboard - dipakai juga oleh /api/stats?pc=<anak>.
+            if not self._ok():
+                self._send(401, '{"error":"masukkan PIN"}', "application/json; charset=utf-8")
+            else:
+                self._send(200, json.dumps(lan_daftar_pc()),
+                           "application/json; charset=utf-8")
+            return
         if path == "/api/stats":
+            # v1.10: ?pc=<nama-anak> -> snapshot terakhir PC itu (disimpan
+            # pusat dari detak anak); tanpa itu -> kondisi PC ini langsung.
+            pc = (parse_qs(qs).get("pc") or [""])[0].strip().lower()[:40]
+            if pc:
+                if not self._ok():
+                    self._send(401, '{"error":"masukkan PIN"}',
+                               "application/json; charset=utf-8")
+                    return
+                with LAN["kunci"]:
+                    d = LAN["status_anak"].get(pc) or {}
+                    st = dict(d.get("status") or {})
+                if st:
+                    st["pc"] = d.get("nama") or pc       # PC yang ditampilkan
+                    st["peran"] = "anak"
+                    st["umur"] = max(0, int(time.time() - (d.get("t") or 0)))
+                    self._send(200, json.dumps(st),
+                               "application/json; charset=utf-8")
+                else:
+                    self._send(404, '{"error":"PC itu belum pernah melapor"}',
+                               "application/json; charset=utf-8")
+                return
             if not self._ok():
                 self._send(401, '{"error":"masukkan PIN"}', "application/json; charset=utf-8")
             elif MONITOR:
@@ -1309,9 +1467,15 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(400, '{"ok":false,"sebab":"teks kosong"}',
                            "application/json; charset=utf-8")
                 return
+            # v1.10: snapshot lengkap ikut disimpan (untuk dashboard pusat);
+            # dipakai hanya bila bentuknya memang dict (jaga-jaga).
+            status = data.get("status") if panjang <= 40000 else None
             with LAN["kunci"]:
-                LAN["status_anak"][nama.lower()] = {"nama": nama, "teks": teks,
-                                                    "t": time.time()}
+                d = LAN["status_anak"].setdefault(
+                    nama.lower(), {"nama": nama, "teks": "", "t": 0.0})
+                d["nama"], d["teks"], d["t"] = nama, teks, time.time()
+                if isinstance(status, dict):
+                    d["status"] = status
             lan_simpan_status()
             self._send(200, '{"ok":true}', "application/json; charset=utf-8")
             return
@@ -1608,6 +1772,7 @@ def main():
     ap.add_argument("--menunggu-restart", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
     GH["token"] = baca_config_github().get("token", "")     # v1.5
+    tulis_izin_firewall()      # v1.10: berkas .bat dibuat sendiri bila belum ada
     if args.stop:
         return stop_background()
     if args.setup_suhu:
