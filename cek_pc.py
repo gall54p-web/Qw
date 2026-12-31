@@ -39,7 +39,21 @@ BARU DI VERSI 1.10 (LAN: PC tanpa internet ikut ke-update & terpantau)
   - CEK PC MANA PUN KAPAN PUN. Kirim /pc ke bot Telegram: pusat
   membalas kondisi semua PC (pusat + anak) saat itu juga; /pc <nama>
   untuk satu PC saja. Anak melaporkan kondisi singkatnya ke pusat
-  tiap 5 menit lewat LAN, jadi jawabannya selalu segar.
+  tiap +-1 menit lewat LAN, jadi jawabannya selalu segar.
+  - GANTI-GANTI PC DI DASHBOARD. Dashboard pusat (termasuk yang dibuka
+  lewat internet dari HP) kini punya pemilih PC: kondisi anak yang
+  dipilih - CPU, RAM, suhu, disk, proses - tampil persis seperti
+  kondisi PC pusat, lengkap dengan umur datanya ("3 mnt lalu").
+  Pilihan terakhir diingat di HP, jadi tingkat buka-bukaan saja.
+  - LHM DARI FOLDER LAIN TIDAK LAGI MEMBUAT CRASH. Bila
+  LibreHardwareMonitor sedang berjalan dari folder lain sementara
+  foldernya belum ada di folder program, MULAI_CEK_PC.bat dulu
+  berhenti total dengan error FileNotFoundError - kini file sensor
+  disiapkan dulu, LHM lama dihentikan bila bisa (bila tidak, port
+  sensor otomatis pindah), lalu instance baru dinyalakan.
+  - IZIN_FIREWALL_LAN.BAT DIBUATKAN SENDIRI. Pembaruan dari GitHub
+  hanya mengganti berkas .py, jadi berkas .bat ini ditulis sendiri
+  oleh program sekali saja begitu program jalan.
 
 BARU DI VERSI 1.9  (perbaikan: gagal kirim ke Telegram karena sertifikat SSL)
 --------------------------------------------------------------------------------
@@ -336,7 +350,9 @@ LAN_PORT_SIAR = 8901        # UDP: siaran "aku pusat" + pendengar anak
 LAN_FILE_PUSAT = os.path.join(BASE_DIR, "PERAN.txt")
 LAN_SIAR_JEDA = 30.0        # detik antar siaran pusat
 LAN_HIDUP_MAKS = 150.0      # informasi pusat dianggap basi setelah ini
-LAN_DETAK_JEDA = 300.0      # anak melaporkan kondisi singkat tiap 5 menit
+LAN_DETAK_JEDA = 60.0       # anak melaporkan kondisinya tiap +-1 menit
+# (dulu 5 menit; dipercepat supaya anak yang dipantau lewat dashboard
+# pusat - v1.10 - datanya juga segar)
 LAN_STATUS_FILE = os.path.join(BASE_DIR, "lan_status_anak.json")
 
 # Keadaan LAN (v1.10). Diisi oleh thread siaran/pendengar/pusat.
@@ -348,7 +364,8 @@ LAN = {"peran": "",            # "pusat" / "anak" / "" (belum diketahui)
        "github_t": 0.0,        # terakhir kali GitHub berhasil dibaca
        "antrian_lapor": [],    # laporan anak yang belum sampai ke pusat
        "antrian_pusat": [],    # laporan anak yang menunggu diteruskan ke Telegram
-       "status_anak": {},      # kondisi terakhir tiap anak (untuk /pc)
+       "status_anak": {},      # kondisi terakhir tiap anak: teks (untuk /pc)
+                               # + snapshot lengkap (untuk dashboard pusat)
        "detak_t": 0.0}         # terakhir kali anak mengirim kondisi ke pusat
 
 
@@ -1293,12 +1310,23 @@ def port_lhm():
     for port in range(LHM_PORT, LHM_PORT + 20):
         pemegang = pemegang_port(port)
         if pemegang is not None:
+            milik = False
             try:
                 if (pemegang.name() or "").lower() == "librehardwaremonitor.exe":
-                    return port       # dipakai LHM sendiri: bukan masalah
+                    # v1.10: "LHM sendiri" hanya yang berjalan dari folder
+                    # program ini. LHM dari folder lain (salinan lama / punya
+                    # sendiri) tetap menahan portnya - instance baru kita
+                    # harus memakai port lain, bukan menabraknya.
+                    try:
+                        milik = os.path.normcase(os.path.abspath(pemegang.exe())) == \
+                            os.path.normcase(os.path.abspath(LHM_EXE))
+                    except (psutil.Error, OSError, ValueError):
+                        milik = False   # jalurnya tak bisa diperiksa: anggap punya orang
             except psutil.Error:
                 pass
-            continue                   # dipakai program lain: cari port lain
+            if milik:
+                return port            # dipakai LHM kita sendiri: bukan masalah
+            continue                   # dipakai program/LHM lain: cari port lain
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             s.bind(("127.0.0.1", port))
@@ -1334,6 +1362,10 @@ def atur_lhm():
         if kunci not in ada:
             ada[kunci] = ET.SubElement(bagian, "add", key=kunci)
         ada[kunci].set("value", nilai)
+    # v1.10: folder config bisa belum ada (LHM yang berjalan berasal dari
+    # folder lain; file sensor di folder ini belum diunduh) - dulu di sini
+    # langsung crash FileNotFoundError.
+    os.makedirs(os.path.dirname(LHM_CONFIG) or ".", exist_ok=True)
     ET.ElementTree(akar).write(LHM_CONFIG, encoding="utf-8", xml_declaration=True)
 
 
@@ -1455,6 +1487,39 @@ def _restart_lhm(proses):
         return False
 
 
+def _siapkan_berkas_lhm(otomatis):
+    """v1.10: pastikan .NET cukup & file sensor sudah ada di folder program.
+
+    Dipakai dua jalur setup_suhu: sebelum menyalakan sensor yang baru,
+    maupun sebelum menjalankan ulang LHM yang sedang berjalan. (Dulu
+    jalur kedua tidak memeriksa file sama sekali - bila LHM yang berjalan
+    berasal dari folder lain, atur_lhm lalu menulis config ke folder yang
+    belum ada dan program mati dengan FileNotFoundError.)
+    """
+    global SUHU_SEBAB, _DOTNET_SUDAH
+    rel = dotnet_release()
+    if rel is not None and rel < DOTNET_MIN:
+        SUHU_SEBAB = "dotnet"
+        if not _DOTNET_SUDAH:    # v1.8: pesan & halaman unduh cukup sekali
+            _DOTNET_SUDAH = True
+            log("[X] Sensor suhu butuh .NET Framework 4.7.2 atau lebih baru;")
+            log("    yang terpasang di Windows ini lebih lama (Release=%s)." % rel)
+            log("    Pasang gratis dari:")
+            log("    " + DOTNET_HALAMAN)
+            if not otomatis:     # jalankan manual: buka halamannya sekalian
+                try:
+                    os.startfile(DOTNET_HALAMAN)
+                except OSError:
+                    pass
+            log("    (pilih \"Runtime\" lalu jalankan filenya), setelah itu")
+            log("    jalankan MULAI_CEK_PC.bat lagi.")
+        return False
+    if not os.path.isfile(LHM_EXE) and not unduh_lhm(hening=otomatis):
+        SUHU_SEBAB = "unduh"
+        return False
+    return True
+
+
 def setup_suhu(otomatis=False, hanya_siapkan=False):
     """Pasang (sekali) dan jalankan LibreHardwareMonitor.
 
@@ -1465,6 +1530,10 @@ def setup_suhu(otomatis=False, hanya_siapkan=False):
     (terunduh + teratur) TANPA menjalankannya - dipakai untuk mencoba
     unduhan berkali-kali saat internet PC baru menyala lama, tanpa
     memunculkan jendela izin Windows.
+    v1.10: LHM yang berjalan bisa berasal dari folder lain (program
+    dipindah / salinan sendiri) - filenya di folder ini disiapkan dulu
+    sebelum restart, dan mode hanya_siapkan tidak lagi menganggap file
+    "sudah ada" hanya karena ada LHM yang sedang berjalan.
     Kembalikan True bila sensor suhu berpeluang terbaca.
     """
     global SUHU_SEBAB
@@ -1483,33 +1552,26 @@ def setup_suhu(otomatis=False, hanya_siapkan=False):
             SUHU_SEBAB = "" if hasil else alasan
             return True
         if hanya_siapkan:
-            return True          # sudah terpasang; masalahnya di penyetelan
+            # v1.10: LHM yang berjalan bisa berasal dari folder lain -
+            # jangan anggap file di folder ini sudah ada (dulu mode ini
+            # menganggap "sudah terpasang" sehingga unduhan ulang di
+            # temp_loop tidak pernah berjalan).
+            if os.path.isfile(LHM_EXE):
+                return True
+            if not _siapkan_berkas_lhm(otomatis):
+                return False
+            atur_lhm()
+            SUHU_SEBAB = ""    # file siap; menyalakannya menyusul
+            return True
         log("[i] LibreHardwareMonitor berjalan tapi suhu tidak terbaca (%s)." % alasan)
+        if not _siapkan_berkas_lhm(otomatis):   # v1.10: siapkan file dulu
+            return False
         if _restart_lhm(proses):
             SUHU_SEBAB = ""
             return True
         SUHU_SEBAB = "restart"  # v1.8: gagal total dijalankan ulang
         return False
-    rel = dotnet_release()
-    if rel is not None and rel < DOTNET_MIN:
-        global _DOTNET_SUDAH
-        SUHU_SEBAB = "dotnet"
-        if not _DOTNET_SUDAH:    # v1.8: pesan & halaman unduh cukup sekali
-            _DOTNET_SUDAH = True
-            log("[X] Sensor suhu butuh .NET Framework 4.7.2 atau lebih baru;")
-            log("    yang terpasang di Windows ini lebih lama (Release=%s)." % rel)
-            log("    Pasang gratis dari:")
-            log("    " + DOTNET_HALAMAN)
-            if not otomatis:     # jalankan manual: buka halamannya sekalian
-                try:
-                    os.startfile(DOTNET_HALAMAN)
-                except OSError:
-                    pass
-            log("    (pilih \"Runtime\" lalu jalankan filenya), setelah itu")
-            log("    jalankan MULAI_CEK_PC.bat lagi.")
-        return False
-    if not os.path.isfile(LHM_EXE) and not unduh_lhm(hening=otomatis):
-        SUHU_SEBAB = "unduh"
+    if not _siapkan_berkas_lhm(otomatis):
         return False
     atur_lhm()
     if hanya_siapkan:
