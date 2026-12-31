@@ -21,39 +21,25 @@ CARA PAKAI
   Periksa hubungan ke repo       : python cek_pc.py --cek-github
   Tes kirim pesan Telegram       : python cek_pc.py --telegram-test
 
-BARU DI VERSI 1.10 (LAN: PC tanpa internet ikut ke-update & terpantau)
+BARU DI VERSI 1.11 (fitur LAN pusat/anak dihapus kembali)
 ----------------------------------------------------------------------
-  - PC TANPA INTERNET IKUT TERPANTAU. PC yang punya internet (pusat)
-  kini meneruskan laporan PC lain di LAN yang tidak punya internet
-  (anak) ke bot Telegram yang sama - setiap pesan diberi nama PC-nya,
-  jadi kelihatan jelas laporan itu punya pusat atau anak yang mana.
-  - PC TANPA INTERNET IKUT KE-UPDATE. Pusat menyajikan berkas
-  pembaruan lewat server kecil di LAN (port 8900); anak yang tidak
-  bisa membuka GitHub mengunduh versi terbaru dari pusat - diperiksa
-  sidik jarinya (SHA-1) satu per satu, sama seperti dari GitHub.
-  - SEMUANYA OTOMATIS. Tidak ada pengaturan tambahan: PC yang bisa
-  membuka GitHub otomatis bertindak sebagai pusat, PC yang tidak
-  bisa otomatis mencari pusat lewat siaran UDP di LAN (port 8901).
-  Cukup jalankan IZIN_FIREWALL_LAN.bat sekali di tiap PC supaya
-  Windows mengizinkan kedua port itu.
-  - CEK PC MANA PUN KAPAN PUN. Kirim /pc ke bot Telegram: pusat
-  membalas kondisi semua PC (pusat + anak) saat itu juga; /pc <nama>
-  untuk satu PC saja. Anak melaporkan kondisi singkatnya ke pusat
-  tiap +-1 menit lewat LAN, jadi jawabannya selalu segar.
-  - GANTI-GANTI PC DI DASHBOARD. Dashboard pusat (termasuk yang dibuka
-  lewat internet dari HP) kini punya pemilih PC: kondisi anak yang
-  dipilih - CPU, RAM, suhu, disk, proses - tampil persis seperti
-  kondisi PC pusat, lengkap dengan umur datanya ("3 mnt lalu").
-  Pilihan terakhir diingat di HP, jadi tingkat buka-bukaan saja.
+  - FITUR LAN PUSAT/ANAK (v1.10) DICABUT SELURUHNYA. Pemantauan PC
+  tanpa internet lewat pusat di LAN, pemilih PC di dashboard,
+  perintah /pc di bot, server pembaruan LAN, siaran UDP, PERAN.txt,
+  dan IZIN_FIREWALL_LAN.bat dihapus dari program. Tiap PC kembali
+  berdiri sendiri: laporan langsung ke bot Telegram dan pembaruan
+  langsung dari GitHub (PC harus punya internet).
+  - Sisa berkas lama boleh dihapus dari folder program: PERAN.txt,
+  lan_status_anak.json, dan IZIN_FIREWALL_LAN.bat (tidak dipakai lagi).
+
+BARU DI VERSI 1.10 (LHM dari folder lain tidak lagi membuat crash; fitur LAN-nya dihapus di v1.11)
+----------------------------------------------------------------------
   - LHM DARI FOLDER LAIN TIDAK LAGI MEMBUAT CRASH. Bila
   LibreHardwareMonitor sedang berjalan dari folder lain sementara
   foldernya belum ada di folder program, MULAI_CEK_PC.bat dulu
   berhenti total dengan error FileNotFoundError - kini file sensor
   disiapkan dulu, LHM lama dihentikan bila bisa (bila tidak, port
   sensor otomatis pindah), lalu instance baru dinyalakan.
-  - IZIN_FIREWALL_LAN.BAT DIBUATKAN SENDIRI. Pembaruan dari GitHub
-  hanya mengganti berkas .py, jadi berkas .bat ini ditulis sendiri
-  oleh program sekali saja begitu program jalan.
 
 BARU DI VERSI 1.9  (perbaikan: gagal kirim ke Telegram karena sertifikat SSL)
 --------------------------------------------------------------------------------
@@ -237,7 +223,7 @@ except ImportError:
     print("    python -m pip install psutil")
     sys.exit(1)
 
-__version__ = "1.10"
+__version__ = "1.11"
 IS_WINDOWS = platform.system() == "Windows"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TUNNEL_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
@@ -330,43 +316,6 @@ GH = {"token": ""}
 # v1.7: sebab terakhir sensor suhu tidak terbaca - dipakai supaya pesan
 # di kotak Suhu menjelaskan masalah yang sebenarnya, bukan tebak-tebakan
 SUHU_SEBAB = ""
-
-# ==================================================================
-#  LAN: PUSAT & ANAK (v1.10)
-# ==================================================================
-# Jaringan rumah/kantor kecil: PC yang punya internet disebut PUSAT,
-# PC yang tidak punya internet (hanya tersambung LAN) disebut ANAK.
-# Peran ditentukan otomatis, tanpa pengaturan:
-#   - PC yang bisa membuka GitHub (internet hidup) menjadi pusat:
-#     menyajikan berkas pembaruan ke LAN dan meneruskan laporan anak
-#     ke bot Telegram.
-#   - PC yang tidak bisa membuka GitHub mencari pusat lewat siaran
-#     UDP di LAN; bila ketemu, pembaruan diambil dari pusat dan
-#     laporan dikirim lewat pusat.
-# Bila hasil deteksi otomatis tidak diinginkan, isi file PERAN.txt
-# dengan tulisan "pusat" atau "anak" untuk memaksa perannya.
-LAN_PORT_HTTP = 8900        # TCP: server berkas pembaruan pusat
-LAN_PORT_SIAR = 8901        # UDP: siaran "aku pusat" + pendengar anak
-LAN_FILE_PUSAT = os.path.join(BASE_DIR, "PERAN.txt")
-LAN_SIAR_JEDA = 30.0        # detik antar siaran pusat
-LAN_HIDUP_MAKS = 150.0      # informasi pusat dianggap basi setelah ini
-LAN_DETAK_JEDA = 60.0       # anak melaporkan kondisinya tiap +-1 menit
-# (dulu 5 menit; dipercepat supaya anak yang dipantau lewat dashboard
-# pusat - v1.10 - datanya juga segar)
-LAN_STATUS_FILE = os.path.join(BASE_DIR, "lan_status_anak.json")
-
-# Keadaan LAN (v1.10). Diisi oleh thread siaran/pendengar/pusat.
-LAN = {"peran": "",            # "pusat" / "anak" / "" (belum diketahui)
-       "pusat": None,          # dict {"nama","ip","port","versi","t"}
-       "kunci": threading.Lock(),
-       "server": None,         # objek server HTTP pusat (bila aktif)
-       "port": None,           # port TCP yang dipakai server pusat
-       "github_t": 0.0,        # terakhir kali GitHub berhasil dibaca
-       "antrian_lapor": [],    # laporan anak yang belum sampai ke pusat
-       "antrian_pusat": [],    # laporan anak yang menunggu diteruskan ke Telegram
-       "status_anak": {},      # kondisi terakhir tiap anak: teks (untuk /pc)
-                               # + snapshot lengkap (untuk dashboard pusat)
-       "detak_t": 0.0}         # terakhir kali anak mengirim kondisi ke pusat
 
 
 def log(msg):
@@ -493,7 +442,6 @@ def write_address_file(ip):
         "Satu Wi-Fi    : " + ("http://%s:%d" % (ip, PORT) if ip != "127.0.0.1" else "-"),
         "Dari internet : " + (TUNNEL_URL or "belum tersedia / tidak aktif"),
         "Telegram      : " + telegram_status(),   # v1.8: keadaan sebenarnya
-        "LAN           : " + lan_status_teks(),   # v1.10: pusat / anak
     ]
     with open(ADDR_FILE, "w", encoding="utf-8") as f:
         f.write("\n".join(baris) + "\n")
@@ -655,9 +603,6 @@ def kirim_telegram(teks):
     v1.8: bila masih ada pengiriman yang sedang berjalan, percobaan ini
     langsung dilewati (False) - tidak pernah menumpuk dan tidak pernah
     membuat pemanggilnya menunggu lama.
-    v1.10: bila PC ini tidak bisa mengirim langsung (tanpa internet) dan
-    ada pusat di LAN, pesan diteruskan lewat pusat; True juga bila pesan
-    sudah aman masuk antrean untuk diteruskan ke pusat.
     """
     ok = False
     if TG["on"]:
@@ -667,11 +612,6 @@ def kirim_telegram(teks):
             ok = _kirim_telegram(teks)
         finally:
             TG["kunci"].release()
-    # v1.10: PC tanpa internet meneruskan laporannya lewat pusat di LAN;
-    # pusat sendiri tidak pernah meneruskan ke pusat (tidak berlapis).
-    if not ok and LAN["peran"] != "pusat" and lan_pusat_aktif():
-        if lan_kirim_laporan(teks):
-            ok = True               # terkirim lewat pusat / masuk antrean
     return ok
 
 
@@ -742,10 +682,6 @@ def pesan_mulai(st, ip):
         baris.append("Dari internet : " + TUNNEL_URL)
     else:
         baris.append("Dari internet : menyusul - dikirim lagi begitu siap")
-    # v1.10: bot bisa diminta kondisi PC mana pun kapan saja
-    baris.append("")
-    baris.append("Kirim /pc ke bot ini kapan saja untuk melihat kondisi")
-    baris.append("semua PC (pusat + anak) saat itu juga.")
     return "\n".join(baris)
 
 
@@ -795,9 +731,7 @@ def telegram_kirim_pesanan():
     detik sampai terkirim. v1.8: berjalan di thread sendiri sehingga
     tidak pernah menghalangi dashboard/statistik.
     """
-    # v1.10: anak tanpa config Telegram tetap menyusun pesan supaya bisa
-    # diteruskan lewat pusat di LAN.
-    if not (TG["on"] and TG["siap"]) and LAN["peran"] != "anak":
+    if not (TG["on"] and TG["siap"]):
         return
     ip = TG["kirim_ip"] or local_ip()
     kunci = TG["kirim_key"] or (ip, TUNNEL_URL)
@@ -899,14 +833,12 @@ def telegram_dengar(token):
             if _ssl_gagal_sertifikat(str(e)):
                 _ssl_pakai_santai()      # coba lagi dengan context SSL terbaru
             elif getattr(e, "code", None) == 409:
-                # v1.10: bot yang sama sedang didengarkan CekPC pusat yang
-                # berjalan di latar belakang (perintah /pc) - tidak boleh
-                # berebut, jelaskan caranya lalu berhenti.
+                # bot yang sama sedang didengarkan proses lain (mis. perintah
+                # --telegram-dengar yang masih berjalan di PC lain/layar lain)
                 log("")
-                log("[X] Bot ini sedang didengarkan CekPC yang berjalan di latar")
-                log("    belakang. Hentikan dulu dengan STOP_CEK_PC.bat,")
-                log("    jalankan perintah ini lagi, lalu nyalakan kembali")
-                log("    dengan MULAI_CEK_PC.bat.")
+                log("[X] Bot ini sedang didengarkan proses lain (mis. perintah")
+                log("    --telegram-dengar yang masih berjalan). Hentikan proses")
+                log("    itu dulu, lalu jalankan perintah ini lagi.")
                 return 1
             else:
                 log("[!] %s (mencoba lagi)" % e)
@@ -1002,7 +934,6 @@ def cek_versi_baru():
     isi = ambil_dari_repo("version.txt")
     if not isi:
         return None
-    LAN["github_t"] = time.time()   # v1.10: GitHub masih terbaca -> kandidat pusat
     v = isi.strip()
     return v if versi_tuple(v) > versi_tuple(__version__) else None
 
@@ -1127,12 +1058,7 @@ _sudah_dipasang = None
 
 
 def update_loop():
-    """Cek pembaruan secara berkala; pasang dan jalankan ulang bila ada.
-
-    v1.10: PC yang tidak bisa membuka GitHub (anak tanpa internet)
-    mencoba mengambil pembaruan dari pusat di LAN; lihat LAN kode di
-    bawah. Alur GitHub tetap sama untuk PC yang punya internet.
-    """
+    """Cek pembaruan secara berkala; pasang dan jalankan ulang bila ada."""
     global _sudah_dipasang
     time.sleep(UPDATE_DELAY)
     while True:
@@ -1148,21 +1074,6 @@ def update_loop():
                         return
                     log("[i] Versi baru sudah terpasang. Jalankan ulang program")
                     log("    (atau MULAI_CEK_PC.bat) untuk memakainya.")
-            elif not v:
-                # v1.10: GitHub tidak terbaca - mungkin PC ini anak tanpa
-                # internet; coba ambil pembaruan dari pusat di LAN.
-                v2, p2 = lan_cek_versi_pusat()
-                if v2 and v2 != _sudah_dipasang:
-                    log("[i] Versi baru di pusat LAN: v%s. Memasang..." % v2)
-                    kirim_telegram("[CekPC] Memasang pembaruan v%s dari pusat LAN..."
-                                   % v2)
-                    if lan_pasang_dari_pusat(v2, p2):
-                        _sudah_dipasang = v2
-                        if LATAR:
-                            mulai_ulang_otomatis()
-                            return
-                        log("[i] Versi baru sudah terpasang. Jalankan ulang program")
-                        log("    (atau MULAI_CEK_PC.bat) untuk memakainya.")
         except Exception as e:
             log("[!] Pemeriksaan pembaruan gagal: %s" % e)
         time.sleep(UPDATE_INTERVAL)
@@ -1208,16 +1119,8 @@ def jalankan_update_manual():
         if not terapkan_pembaruan(v):
             return 1
     else:
-        # v1.10: GitHub tidak terbaca (mis. PC tanpa internet) -
-        # coba pembaruan dari pusat di LAN bila ada.
-        v2, p2 = lan_cek_versi_pusat()
-        if not v2:
-            log("[ok] Program sudah versi terbaru (v%s)." % __version__)
-            return 0
-        log("[i] Versi baru ditemukan di pusat LAN: v%s" % v2)
-        if not lan_pasang_dari_pusat(v2, p2):
-            return 1
-        v = v2
+        log("[ok] Program sudah versi terbaru (v%s)." % __version__)
+        return 0
     if cari_instance():
         log("[i] Menyalakan ulang program yang berjalan di latar belakang...")
         stop_background()
@@ -1704,66 +1607,6 @@ def analisa_teks(ringkas, hostname):
 
 
 # ==================================================================
-#  STATUS SINGKAT - kondisi PC saat ini (detak anak & /pc) (v1.10)
-# ==================================================================
-
-def durasi_teks(detik):
-    """Durasi detik menjadi teks ringkas: '1 jam 5 mnt', '2 hari 3 jam'."""
-    detik = max(0, int(detik))
-    hari, sisa = divmod(detik, 86400)
-    jam, mnt = divmod(sisa, 3600)
-    mnt //= 60
-    if hari:
-        return "%d hari %d jam" % (hari, jam)
-    if jam:
-        return "%d jam %d mnt" % (jam, mnt)
-    return "%d mnt" % mnt
-
-
-def status_singkat():
-    """Kondisi PC ini saat ini dalam beberapa baris (v1.10).
-
-    Dipakai anak untuk melaporkan dirinya ke pusat tiap 5 menit
-    (detak), dan dipakai pusat untuk menjawab perintah /pc di bot
-    Telegram - pengguna jadi bisa memeriksa PC mana pun kapan saja
-    langsung dari HP.
-    """
-    st = (MONITOR.snapshot() if MONITOR else None) or {}
-    nama = st.get("hostname") or platform.node() or "PC"
-    if not st:
-        return "%s\n(data belum siap - program baru saja menyala)" % nama
-    baris = [nama]
-    cpu = (st.get("cpu") or {}).get("percent") or 0
-    ram = st.get("ram") or {}
-    baris.append("CPU %d%% | RAM %d%% (%s / %s)"
-                 % (round(cpu), round(ram.get("percent") or 0),
-                    fmt_size(ram.get("used") or 0),
-                    fmt_size(ram.get("total") or 0)))
-    disk = ["%s %d%%" % ((d.get("device") or "?").rstrip(":").replace("\\", ""),
-                         round(d.get("percent") or 0))
-            for d in (st.get("disks") or [])[:4]]
-    if disk:
-        baris.append("Disk " + " | ".join(disk))
-    suhu = st.get("temps") or []
-    if suhu:
-        baris.append("Suhu " + " | ".join(
-            "%s %s\u00b0C" % (str(t.get("label") or "?")[:16], t.get("value"))
-            for t in suhu[:4]))
-    elif st.get("temps_note"):
-        baris.append("Suhu - (sensor belum terbaca)")
-    berat = st.get("processes") or []
-    if berat:
-        baris.append("Terberat: " + ", ".join(
-            "%s (%s%%)" % (p.get("name") or "?", p.get("cpu") or 0)
-            for p in berat[:3]))
-    baris.append("Menyala %s | IP %s | %s"
-                 % (durasi_teks(st.get("uptime") or 0),
-                    (st.get("net") or {}).get("ip") or "-",
-                    st.get("lan") or "berdiri sendiri"))
-    return "\n".join(baris)
-
-
-# ==================================================================
 #  MONITOR - thread pengumpul data PC
 # ==================================================================
 
@@ -2100,7 +1943,6 @@ class Monitor(threading.Thread):
             "uptime": uptime,
             "processes": self.read_processes(),
             "telegram": telegram_status(),   # v1.8: terlihat di dashboard
-            "lan": lan_status_teks(),        # v1.10: peran LAN di dashboard
         }
         # v1.3: catat sampel ini untuk analisa 24 jam
         analisa_catat(self.analisa, self._agregat_proses, now)
@@ -2198,7 +2040,7 @@ class Monitor(threading.Thread):
 
     def laporan_harian(self):
         """Kirim laporan 24 jam ke Telegram sekali sehari (setelah jam 20)."""
-        if not ((TG["on"] and TG["siap"]) or LAN["peran"] == "anak"):
+        if not (TG["on"] and TG["siap"]):
             return
         kini = time.localtime()
         hari = time.strftime("%Y-%m-%d", kini)
