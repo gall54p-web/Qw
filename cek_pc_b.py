@@ -228,7 +228,7 @@ def lan_pasang_dari_pusat(v_baru, p, skrip_tujuan=None, folder_tujuan=None):
     except SyntaxError as e:
         log("[X] Berkas dari pusat tidak valid (%s). Pembaruan dibatalkan." % e)
         return False
-    m = re.search(r'^__version__\s*=\s*["\']([^"\']+)', kode, re.M)
+    m = re.search(r'^__version__\s*=\s*["\']([^"\']+)\', kode, re.M)
     if not m or versi_tuple(m.group(1)) <= versi_tuple(__version__):
         log("[X] Berkas dari pusat bukan versi lebih baru. Pembaruan dibatalkan.")
         return False
@@ -1030,7 +1030,7 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
 
 <script>
 var $=function(id){return document.getElementById(id)};
-function esc(s){return String(s).replace(/[&<>]/g,function(c){
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function fmtSize(b){b=b||0;
   return b>=1073741824?(b/1073741824).toFixed(1)+' GB':(b/1048576).toFixed(0)+' MB';}
@@ -1301,6 +1301,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         for k, v in (extra or []):
+            self.send_header(k, v)
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
