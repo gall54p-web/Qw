@@ -21,6 +21,18 @@ CARA PAKAI
   Periksa hubungan ke repo       : python cek_pc.py --cek-github
   Tes kirim pesan Telegram       : python cek_pc.py --telegram-test
 
+BARU DI VERSI 1.11.1 (pesan jelas saat instalasi Python di PC rusak)
+----------------------------------------------------------------------
+  - TRACEBACK MENTAH "DLL load failed while importing select" TIDAK LAGI
+  MUNCUL SAAT PROGRAM DINYALAKAN. Pesan itu sebenarnya tanda
+  instalasi Python di PC itu yang rusak (misalnya berkas dua versi
+  Python tercampur di satu folder, atau Python 32-bit terpasang di
+  Windows 64-bit), bukan kesalahan program Cek PC - dan program
+  tidak bisa memperbaikinya sendiri. Sekarang bila itu terjadi,
+  program berhenti dengan pesan yang menjelaskan apa yang terjadi
+  dan cara memasang ulang Python dengan benar, bukan traceback
+  mentah yang menakutkan.
+
 BARU DI VERSI 1.11 (fitur LAN pusat/anak dihapus kembali)
 ----------------------------------------------------------------------
   - FITUR LAN PUSAT/ANAK (v1.10) DICABUT SELURUHNYA. Pemantauan PC
@@ -148,7 +160,7 @@ BARU DI VERSI 1.5
     salah tulis ukuran (nol). Sekarang data tersimpan dan grafik
     menggambar garis CPU & RAM seperti mestinya.
   - Grafik kini memakai waktu PC sebagai patokan sumbu waktu, jadi
-    tetap benar walaupun jam HP dan jam PC berbeda; dan bila terjadi
+    tetap benar walau jam HP dan jam PC berbeda; dan bila terjadi
     kesalahan menggambar, pesannya tampil di kotak grafik (tidak
     gagal diam-diam lagi).
   - Sumber pembaruan pindah ke repo privat gall54p-web/Qw dengan repo
@@ -212,7 +224,35 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import deque
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+# v1.11.1: bila instalasi Python di PC rusak (misalnya berkas dua versi
+# Python tercampur, atau Python 32-bit di Windows 64-bit), impor ini
+# gagal dengan "DLL load failed while importing select" - dulu program
+# mati dengan traceback mentah. Sekarang dijelaskan dengan kata-kata
+# yang jelas apa yang terjadi dan cara memperbaikinya; program memang
+# tidak bisa berjalan sampai Python-nya diperbaiki.
+try:
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+except ImportError as _e:
+    print("[X] Bagian inti Python gagal dimuat: %s" % _e)
+    print("    Ini bukan kesalahan program Cek PC. Tanda seperti ini")
+    print("    berarti instalasi Python di PC ini rusak - biasanya")
+    print("    berkas dua versi Python tercampur di satu folder, atau")
+    print("    Python 32-bit terpasang di Windows 64-bit. Program tidak")
+    print("    bisa berjalan sampai instalasi Python diperbaiki.")
+    print("")
+    print("    Cara memperbaiki:")
+    print("      1. Unduh instalasi Python terbaru dari www.python.org")
+    print("         (pilih installer Windows 64-bit bila Windows Anda")
+    print("         64-bit).")
+    print("      2. Jalankan installernya; bila ada pilihan Repair pilih")
+    print("         itu. Bila tidak ada, lepaskan Python lama lewat")
+    print("         Settings > Apps, lalu pasang yang baru.")
+    print("      3. Setelah selesai, pasang lagi modulnya:")
+    print("             python -m pip install psutil")
+    print("      4. Jalankan lagi MULAI_CEK_PC.bat.")
+    sys.exit(1)
+
 from urllib.parse import parse_qs, urlencode
 
 try:
@@ -223,7 +263,7 @@ except ImportError:
     print("    python -m pip install psutil")
     sys.exit(1)
 
-__version__ = "1.11"
+__version__ = "1.11.1"
 IS_WINDOWS = platform.system() == "Windows"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TUNNEL_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
