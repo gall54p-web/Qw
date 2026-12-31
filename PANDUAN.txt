@@ -1,5 +1,5 @@
 ======================================================================
-  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.10)
+  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.11)
 ======================================================================
 
 APA INI?
@@ -10,48 +10,25 @@ web. Halaman itu bisa dibuka lewat Safari di iPhone, baik saat
 iPhone berada di Wi-Fi yang sama dengan PC, maupun dari mana
 saja lewat internet (mode tunnel).
 
-BARU DI VERSI 1.10  (LAN: PC tanpa internet ikut ke-update & terpantau)
+BARU DI VERSI 1.11  (fitur LAN pusat/anak dihapus kembali)
 ----------------------------------------------------------------------------------
-1. PC TANPA INTERNET IKUT TERPANTAU
-   PC yang punya internet otomatis menjadi PUSAT, PC yang tidak
-   punya (ANAK) menemukannya lewat siaran di LAN. Laporan anak
-   diteruskan pusat ke bot Telegram yang sama - tiap pesan
-   bernama PC-nya, jadi kelihatan jelas laporan itu punya PC yang
-   mana. Anak melaporkan kondisinya tiap +-1 menit.
+1. FITUR LAN PUSAT/ANAK (v1.10) DICABUT SELURUHNYA
+   Pemantauan PC tanpa internet lewat pusat di LAN, pemilih PC di
+   dashboard, perintah /pc di bot, server pembaruan LAN, siaran
+   UDP, PERAN.txt, dan IZIN_FIREWALL_LAN.bat dihapus dari program.
+   Tiap PC kembali berdiri sendiri: laporan langsung ke bot
+   Telegram dan pembaruan langsung dari GitHub (PC harus punya
+   internet).
+2. SISA BERKAS LAMA BOLEH DIHAPUS
+   PERAN.txt, lan_status_anak.json, dan IZIN_FIREWALL_LAN.bat di
+   folder program tidak dipakai lagi - boleh dihapus.
+3. PERBAIKAN LAIN TETAP SEPERTI V1.10
+   LibreHardwareMonitor yang berjalan dari folder lain tidak lagi
+   membuat crash (lihat butir 1 di bawah).
 
-2. GANTI-GANTI PC DI DASHBOARD
-   Dashboard pusat - termasuk yang dibuka lewat internet dari
-   HP - kini punya pemilih PC di atas halaman: pilih anak yang
-   mana pun, kondisinya (CPU, RAM, suhu, disk, proses) tampil
-   persis seperti kondisi pusat, lengkap dengan umur datanya
-   ("3 mnt lalu"). Pilihan terakhir diingat di HP. Grafik tren &
-   analisa 24 jam tetap milik PC pusat.
-
-3. PERINTAH /pc DI BOT TELEGRAM
-   Kirim /pc ke bot: pusat membalas kondisi SEMUA PC (pusat +
-   anak) saat itu juga; /pc <nama> untuk satu PC saja. Bot hanya
-   dijawab oleh pusat - tidak ada pengaturan apa pun.
-
-4. PC TANPA INTERNET IKUT KE-UPDATE
-   Pusat menyajikan berkas pembaruan lewat server kecil di LAN
-   (port 8900); anak yang tidak bisa membuka GitHub mengunduh
-   versi terbaru dari pusat - diperiksa sidik jarinya (SHA-1)
-   satu per satu, sama seperti dari GitHub.
-
-5. SEMUANYA OTOMATIS
-   Tidak ada pengaturan tambahan: PC yang bisa membuka GitHub
-   otomatis bertindak sebagai pusat, PC yang tidak bisa otomatis
-   mencari pusat lewat siaran UDP di LAN (port 8901). Bila hasil
-   otomatis kurang pas, buat file PERAN.txt berisi "pusat" atau
-   "anak" untuk memaksa perannya.
-
-6. IZIN_FIREWALL_LAN.BAT DIBUAT SENDIRI
-   Berkas .bat ini ditulis sendiri oleh program (pembaruan dari
-   GitHub hanya mengganti berkas .py). Jalankan SEKALI di tiap
-   PC - klik kanan, Run as administrator - supaya Windows
-   mengizinkan TCP 8900-8909 dan UDP 8901.
-
-7. CRASH "FileNotFoundError" SAAT LHM DARI FOLDER LAIN
+BARU DI VERSI 1.10  (LHM dari folder lain tidak lagi membuat crash; fitur LAN-nya dihapus di v1.11)
+----------------------------------------------------------------------------------
+1. CRASH "FileNotFoundError" SAAT LHM DARI FOLDER LAIN
    Bila LibreHardwareMonitor sedang berjalan dari folder lain
    sementara foldernya belum ada di folder program,
    MULAI_CEK_PC.bat dulu berhenti total dengan error
@@ -306,67 +283,6 @@ Python: pilih Izinkan (Allow) pada jaringan Private kalau Anda ingin
 membuka lewat Wi-Fi lokal. Mode internet tidak membutuhkannya.
 
 
-LAN: PUSAT & ANAK (v1.10)
--------------------------
-Bila di rumah/kantor ada beberapa PC dalam satu jaringan (LAN)
-dan tidak semuanya punya internet:
-
-  PUSAT = PC yang punya internet. Ia menyajikan berkas pembaruan
-  ke LAN (port 8900), meneruskan laporan anak ke bot Telegram,
-  dan menjawab perintah /pc.
-  ANAK  = PC tanpa internet. Ia menemukan pusat lewat siaran UDP,
-  mengirim laporan & kondisinya lewat pusat, dan mengambil
-  pembaruan dari pusat (bukan GitHub).
-
-Peran ditentukan OTOMATIS - tidak ada pengaturan. Bila hasilnya
-kurang pas (mis. dua PC sama-sama punya internet), buat file
-PERAN.txt di folder program yang isinya "pusat" atau "anak".
-
-CARA MENYIAPKAN (misal 1 pusat + 2 anak):
-  1. Di tiap PC: pastikan jaringannya bertanda "Private" di
-     Windows (Settings -> Network -> Network profile type).
-     Jaringan "Public" memblokir siaran LAN.
-  2. Di tiap PC sekali saja: klik kanan IZIN_FIREWALL_LAN.bat ->
-     Run as administrator (berkas ini dibuat sendiri oleh
-     program bila belum ada).
-  3. PC pusat: jalankan MULAI_CEK_PC.bat seperti biasa.
-  4. PC anak: salin seluruh isi folder program dari PC pusat
-     (cek_pc.py, cek_pc_b.py, version.txt, MULAI_CEK_PC.bat,
-     STOP_CEK_PC.bat, dll - tanpa config_*.txt dan data), lalu
-     jalankan MULAI_CEK_PC.bat. PC anak butuh Python + modul
-     psutil terpasang sekali (pasanglah saat PC sempat
-     tersambung internet); setelah itu ia tidak butuh internet
-     lagi - pembaruannya diambil dari pusat lewat LAN.
-  5. Tunggu ±2 menit. Baris "LAN" di dashboard tiap PC
-     menuliskan perannya: "pusat - melayani LAN di port 8900"
-     atau "anak - lewat pusat NAMA-PC".
-
-MEMANTAU SEMUA PC DARI SATU TEMPAT:
-  - Dari HP (termasuk lewat internet): buka dashboard pusat -
-    ada pemilih PC di atas halaman: pilih pusat (LIVE) atau
-    salah satu anak (kondisi terakhir yang dilaporkan, beserta
-    umurnya "3 mnt lalu"). Pilihan diingat di HP.
-  - Dari bot Telegram: kirim /pc -> kondisi semua PC sekaligus;
-    /pc <nama> -> satu PC saja.
-  - Dashboard tiap PC tetap bisa dibuka langsung di LAN:
-    http://<ip-pc-itu>:8000.
-
-PEMBARUAN PC ANAK:
-  Anak mengecek versi ke pusat lewat LAN dengan jadwal yang sama
-  (6 jam); pusat menyajikan berkas yang sama seperti di GitHub -
-  diperiksa sidik jari (SHA-1) satu per satu sebelum dipasang.
-  Pusat sendiri tetap mengambil dari GitHub.
-
-CATATAN:
-  - Hanya pusat yang mendengarkan perintah /pc di bot (bot tidak
-    boleh didengarkan dua PC sekaligus).
-  - Laporan status anak tersimpan di pusat (lan_status_anak.json),
-    tahan restart pusat, dibuang setelah 7 hari.
-  - Semua komunikasi pusat-anak hanya di dalam LAN - tidak ada
-    data anak yang keluar ke internet selain lewat bot Telegram
-    yang sudah Anda atur.
-
-
 LATAR BELAKANG
 --------------
 - Menghentikan      : klik dua kali STOP_CEK_PC.bat
@@ -444,9 +360,6 @@ alamat_ip.txt). Keterangannya jujur:
     bila soal koneksi, program terus mencoba tiap 30 detik
     sampai terkirim.
 
-Sejak v1.10, PC anak tanpa internet berkirim lewat pusat:
-laporan anak diberi nama PC-nya. Perintah /pc dijawab pusat.
-
 CATATAN KEAMANAN: token adalah kunci bot Anda. Jangan
 membagikannya atau mengunggahnya ke tempat umum (termasuk repo
 GitHub publik). Bila token sampai tersebar, buat yang baru lewat
@@ -456,7 +369,7 @@ dalam cek_pc.py agar aman saat file itu diperbarui lewat repo
 publik.
 
 
-PEMBARUAN OTOMATIS DARI GITHUB (v1.2, diperbarui v1.5 & v1.10)
+PEMBARUAN OTOMATIS DARI GITHUB (v1.2, diperbarui v1.5)
 -------------------------------------------------------
 Program mengecek dua repo berikut saat dinyalakan dan setiap 6
 jam (repo utama dulu, lalu cadangan):
@@ -475,9 +388,6 @@ Cara kerjanya:
     (2) memeriksa keduanya bisa di-compile, (3) menyimpan
     cadangan sebagai *.lama, (4) mengganti kedua file lama,
     lalu (5) menjalankan ulang dirinya tanpa campur tangan Anda.
-  - PC yang GitHub-nya tidak terbaca (anak tanpa internet)
-    mengambil pembaruan yang sama dari pusat di LAN - diperiksa
-    sidik jarinya (SHA-1) satu per satu.
   - Anda menerima pemberitahuan di Telegram setiap kali
     pembaruan dipasang.
 
@@ -491,8 +401,7 @@ dinyalakan ulang dengan versi baru.
 Bagi pengembang: untuk menerbitkan versi baru, perbarui cek_pc.py
 DAN cek_pc_b.py di repo utama (keduanya selalu bersama), lalu
 naikkan angka di version.txt. Semua PC yang memakai program ini
-akan memperbarui dirinya sendiri dalam 6 jam berikutnya (PC anak
-lewat pusat).
+akan memperbarui dirinya sendiri dalam 6 jam berikutnya.
 
 
 REPO PRIVAT & TOKEN GITHUB (v1.5)
@@ -633,8 +542,6 @@ MASALAH UMUM
       (muncul versi berapa yang terbaca dan dari repo mana).
     - PC di jaringan bersertifikat sendiri (kantor) tetap bisa
       memperbarui sejak v1.9; rinciannya di cek_pc.log.
-    - PC anak tanpa internet: pembaruannya diambil dari pusat di
-      LAN (pusat harus menyala).
 
 [X] Suhu tidak muncul
     Sejak v1.7 program mencoba memulihkan sendiri dan kotak Suhu
@@ -685,17 +592,6 @@ MASALAH UMUM
     - file sensor disiapkan sendiri dan sensor dinyalakan ulang
     dengan pengaturan yang benar.
 
-[X] PC anak tidak terlihat di dashboard pusat / di bot
-    - Jalankan IZIN_FIREWALL_LAN.bat sekali di KEDUA PC (klik
-      kanan -> Run as administrator).
-    - Pastikan jaringan bertanda "Private" (bukan "Public") di
-      Windows pada kedua PC.
-    - PC anak harus sudah menjalankan v1.10 (lihat baris LAN di
-      dashboard anak: "anak - lewat pusat ..."). Kalau masih
-      v1.9, salin folder program dari pusat dulu.
-    - Tunggu ±2 menit setelah kedua program menyala.
-    - Masih juga tidak? Rinciannya ada di cek_pc.log kedua PC.
-
 [X] Tunnel gagal / alamat trycloudflare tidak muncul
     Pastikan internet aktif. Program mencoba lagi otomatis; cek
     alamat_ip.txt beberapa menit kemudian, rinciannya di cek_pc.log.
@@ -741,8 +637,6 @@ MASALAH UMUM
       Beberapa jaringan kantor memblokir Telegram; program tetap
       berjalan normal, hanya pesannya yang tidak terkirim (dicoba
       lagi otomatis).
-    - PC anak tanpa internet berkirim lewat pusat (pusat harus
-      menyala dan pusatlah yang mendengarkan bot).
     - Sudah pernah tekan START / kirim pesan ke bot Anda? Bot
       tidak bisa mengirim bila Anda belum pernah memulai chat.
     - Bila status Telegram menulis "gagal kirim: urlopen error
@@ -777,9 +671,7 @@ data hanya mengalir lewat jalur terenkripsi Cloudflare menuju
 perangkat yang membuka alamatnya. Sejak v1.2, alamat PC (IP lokal
 dan alamat internet) juga dikirim ke server Telegram agar bisa
 diteruskan ke bot Anda - data lain (CPU, RAM, proses, dsb.) tetap
-tidak pernah keluar dari jaringan Anda. Laporan PC anak hanya
-mengalir lewat LAN ke pusat, lalu pusat meneruskannya ke bot yang
-sudah Anda atur. Ingat: siapa pun yang mengetahui alamat dapat
+tidak pernah keluar dari jaringan Anda. Ingat: siapa pun yang mengetahui alamat dapat
 melihat kondisi PC Anda. Gunakan PIN, jangan membagikan alamatnya,
 dan jalankan STOP bila tidak dipakai.
 
@@ -792,5 +684,4 @@ Telegram, analisa 24 jam, perbaikan grafik, urutan repo
 pembaruan, pembandingan versi, pemulihan port otomatis,
 pengiriman Telegram di jaringan bersertifikat sendiri (v1.9),
 pemulihan suhu saat LibreHardwareMonitor berasal dari folder
-lain, serta LAN pusat/anak: /pc di bot, detak anak sampai
-dashboard, dan pemilih PC (v1.10).
+lain, serta pencabutan fitur LAN pusat/anak (v1.11).
