@@ -5,6 +5,20 @@ jaringan, proses terberat) langsung dari browser HP/iPhone -
 lewat Wi-Fi lokal maupun dari mana saja lewat internet
 (tunnel Cloudflare gratis).
 
+v1.10 - LAN pusat & anak: PC tanpa internet tetap ke-update dan
+terpantau. PC yang punya internet otomatis menjadi pusat, PC yang
+tidak punya (anak) menemukannya lewat siaran di LAN: laporan anak
+diteruskan pusat ke bot Telegram yang sama (tiap pesan bernama
+PC-nya), anak mengambil pembaruan lewat server HTTP kecil di pusat
+(port 8900, diperiksa SHA-1 per berkas), kirim /pc ke bot untuk
+melihat kondisi semua PC sekaligus, dan dashboard pusat (termasuk
+yang dibuka dari internet lewat HP) kini punya pemilih PC: kondisi
+anak yang dipilih - CPU, RAM, suhu, disk, proses - tampil seperti
+kondisi pusat beserta umur datanya; pilihan diingat di HP. Juga:
+perbaikan crash "FileNotFoundError ... LibreHardwareMonitor.config"
+saat LibreHardwareMonitor berjalan dari folder lain, dan
+IZIN_FIREWALL_LAN.bat kini dibuat sendiri oleh program.
+
 v1.9 - perbaikan "gagal kirim ke Telegram: [SSL:
 CERTIFICATE_VERIFY_FAILED] certificate verify failed:
 self-signed certificate in certificate chain" (jaringan
@@ -50,6 +64,11 @@ Fitur utama:
   Telegram (terkirim/gagal + sebabnya) tampil di dashboard; sejak
   v1.9 jaringan yang menyisipkan sertifikat SSL sendiri (kantor,
   antivirus, hotspot) tidak lagi membuat pengiriman kandas
+- LAN pusat & anak (v1.10): PC tanpa internet di rumah/kantor
+  tetap terpantau - laporannya diteruskan pusat ke bot Telegram,
+  kondisinya bisa dilihat dari dashboard pusat (pemilih PC), dan
+  pembaruannya diambil lewat HTTP dari pusat. Peran ditentukan
+  otomatis; file PERAN.txt bisa memaksanya.
 - Browser di PC tidak dibuka otomatis saat program dinyalakan /
   dijalankan ulang setelah pembaruan (v1.4) - dashboard dipakai dari HP
 - cloudflared (tunnel Cloudflare) otomatis diganti versi terbaru
@@ -89,17 +108,23 @@ Indonesia) ada di PANDUAN.txt.
 ## Pembaruan
 Versi terbaru selalu ada di branch `main` repo utama
 `gall54p-web/Qw` (privat). Untuk menerbitkan versi baru: perbarui
-`cek_pc.py` dan naikkan angka di `version.txt`. Semua PC yang
-memakai program ini akan memperbarui dirinya sendiri dalam 6 jam
-berikutnya (repo cadangan `gall54p-web/CPU` tetap terbaca bila
-repo utama tidak bisa dihubungi).
+`cek_pc.py` DAN `cek_pc_b.py` (keduanya selalu bersama), lalu
+naikkan angka di `version.txt`. Semua PC yang memakai program ini
+akan memperbarui dirinya sendiri dalam 6 jam berikutnya (repo
+cadangan `gall54p-web/CPU` tetap terbaca bila repo utama tidak
+bisa dihubungi).
 
 ## File
-- `cek_pc.py`            : program utama (Python 3.7+, butuh psutil)
+- `cek_pc.py`            : program utama, bagian 1 (Python 3.7+,
+  butuh psutil)
+- `cek_pc_b.py`          : program utama, bagian 2 (LAN, dashboard,
+  dll; dimuat cek_pc.py - selalu diperbarui bersama)
 - `version.txt`          : nomor versi terbaru
 - `PANDUAN.txt`          : panduan lengkap
 - `MULAI_CEK_PC.bat`     : menjalankan (Windows)
 - `STOP_CEK_PC.bat`      : menghentikan (Windows)
+- `IZIN_FIREWALL_LAN.bat`: membuka port LAN untuk pusat/anak
+  (dibuat otomatis oleh program; jalankan sekali di tiap PC)
 - `test_cek_pc.py`       : pengecekan otomatis (opsional)
 - `laporan_24jam.txt`    : laporan analisa harian (dibuat otomatis
   saat program berjalan)
@@ -114,4 +139,5 @@ pernah ikut terunggah.
 Data PC hanya mengalir lewat jalur terenkripsi Cloudflare ke
 perangkat yang membuka alamatnya. Alamat PC juga dikirim ke
 server Telegram agar bisa diteruskan ke bot Anda; data lain
-tidak pernah dikirim ke mana pun.
+tidak pernah dikirim ke mana pun. Laporan anak hanya lewat
+jaringan lokal (LAN) ke pusat - tidak pernah keluar rumah.
