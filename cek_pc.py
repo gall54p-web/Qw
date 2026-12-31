@@ -1397,7 +1397,7 @@ def dotnet_release():
         import winreg
         k = winreg.OpenKey(
             winreg.HKEY_LOCAL_MACHINE,
-            r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full",
+            r"SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full",
             0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
         try:
             nilai, _ = winreg.QueryValueEx(k, "Release")
