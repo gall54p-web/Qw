@@ -21,6 +21,27 @@ CARA PAKAI
   Periksa hubungan ke repo       : python cek_pc.py --cek-github
   Tes kirim pesan Telegram       : python cek_pc.py --telegram-test
 
+BARU DI VERSI 1.12 (kesehatan seluruh komponen PC - untuk PC 24 jam)
+----------------------------------------------------------------------
+  - KARTU "KESEHATAN KOMPONEN" DI DASHBOARD. PC yang menyala 24 jam
+  butuh lebih dari sekadar angka beban: kini ada satu kartu yang
+  meringkas kesehatan SEMUA komponen - CPU, RAM, kapasitas
+  penyimpanan, kesehatan disk fisik (SMART), suhu, GPU, baterai,
+  jaringan (termasuk sambungan internet), dan lama menyala - tiap
+  komponen berstatus titik hijau/kuning/merah plus satu kesimpulan
+  besar SEHAT / WASPADA / KRITIS di atasnya. Diperiksa ulang
+  otomatis tiap 1 menit oleh thread sendiri, jadi dashboard tetap
+  ringan seperti biasa.
+  - SIAGA TELEGRAM BILA ADA KOMPONEN KRITIS. Disk yang mulai rusak,
+  suhu yang menahun, RAM yang penuh, atau jaringan yang putus
+  langsung dikabarkan ke bot Telegram (diingatkan ulang paling
+  cepat 1 jam sekali selama masih kritis, dan sekali lagi ketika
+  semua komponen pulih) - PC 24 jam tidak perlu diintip terus
+  menerus untuk tahu ada masalah.
+  - LAPORAN HARIAN MEMBAWA KESEHATAN. Ringkasan 24 jam yang dikirim
+  ke Telegram tiap malam (jam 20:00) kini ditambah satu baris
+  kesimpulan kesehatan komponen saat laporan dibuat.
+
 BARU DI VERSI 1.11.1 (pesan jelas saat instalasi Python di PC rusak)
 ----------------------------------------------------------------------
   - TRACEBACK MENTAH "DLL load failed while importing select" TIDAK LAGI
@@ -56,149 +77,149 @@ BARU DI VERSI 1.10 (LHM dari folder lain tidak lagi membuat crash; fitur LAN-nya
 BARU DI VERSI 1.9  (perbaikan: gagal kirim ke Telegram karena sertifikat SSL)
 --------------------------------------------------------------------------------
   - GAGAL KIRIM "CERTIFICATE_VERIFY_FAILED ... self-signed certificate in
-    certificate chain". Sebagian jaringan (kantor, sekolah, hotspot,
-    maupun antivirus yang memeriksa HTTPS) menyisipkan sertifikat
-    buatan sendiri di tiap koneksi HTTPS, sehingga Python menolak
-    mengirim apa pun dan bot Telegram diam padahal internetnya sehat.
-    Sekarang pengiriman otomatis dicoba ulang tanpa pemeriksaan
-    sertifikat (dicatat di log; koneksi tetap terenkripsi HTTPS, hanya
-    keaslian sertifikatnya tidak bisa diperiksa pada jaringan itu) -
-    berlaku juga untuk pendengaran chat_id baru, unduhan file sensor/
-    cloudflared, dan pembaruan otomatis. Keadaan itu diingat selama
-    program jalan, jadi hanya percobaan pertama yang dua kali.
+  certificate chain". Sebagian jaringan (kantor, sekolah, hotspot,
+  maupun antivirus yang memeriksa HTTPS) menyisipkan sertifikat
+  buatan sendiri di tiap koneksi HTTPS, sehingga Python menolak
+  mengirim apa pun dan bot Telegram diam padahal internetnya sehat.
+  Sekarang pengiriman otomatis dicoba ulang tanpa pemeriksaan
+  sertifikat (dicatat di log; koneksi tetap terenkripsi HTTPS, hanya
+  keaslian sertifikatnya tidak bisa diperiksa pada jaringan itu) -
+  berlaku juga untuk pendengaran chat_id baru, unduhan file sensor/
+  cloudflared, dan pembaruan otomatis. Keadaan itu diingat selama
+  program jalan, jadi hanya percobaan pertama yang dua kali.
   - PC KANTOR BISA TETAP TERPERIKSA PENUH: simpan sertifikat akar
-    jaringan (dari IT kantor) sebagai file CA_SERTIFIKAT.pem di
-    folder program - sertifikatnya ikut dipercaya dan pemeriksaan
-    sertifikat jalan normal (lihat PANDUAN.txt).
+  jaringan (dari IT kantor) sebagai file CA_SERTIFIKAT.pem di
+  folder program - sertifikatnya ikut dipercaya dan pemeriksaan
+  sertifikat jalan normal (lihat PANDUAN.txt).
 
 BARU DI VERSI 1.8  (perbaikan: bot Telegram diam di satu PC, suhu mati di PC lain)
 --------------------------------------------------------------------------------
   - BOT YANG DIAM KARENA config_telegram.txt. Ternyata config yang disimpan
-    dengan Notepad bisa berawalan tanda BOM (disimpan sebagai "UTF-8 with
-    BOM" / "Unicode") sehingga token & chat_id-nya tidak terbaca - bot
-    diam total tanpa pesan apa pun. Sekarang semua format simpanan
-    Notepad terbaca benar.
+  dengan Notepad bisa berawalan tanda BOM (disimpan sebagai "UTF-8 with
+  BOM" / "Unicode") sehingga token & chat_id-nya tidak terbaca - bot
+  diam total tanpa pesan apa pun. Sekarang semua format simpanan
+  Notepad terbaca benar.
   - BOT LANGSUNG AKTIF TANPA RESTART. Dulu token/chat_id hanya dibaca
-    sekali saat program menyala; bila config diisi SETELAH program
-    jalan, bot tetap diam sampai di-restart. Sekarang perubahan
-    config_telegram.txt terbaca otomatis (dicek tiap 15 detik).
+  sekali saat program menyala; bila config diisi SETELAH program
+  jalan, bot tetap diam sampai di-restart. Sekarang perubahan
+  config_telegram.txt terbaca otomatis (dicek tiap 15 detik).
   - PC YANG BUTUH PROXY. Bila PC ini internetnya lewat proxy, kirim ke
-    api.telegram.org kini dicoba juga lewat pengaturan proxy Windows
-    setelah koneksi langsung gagal (dulu: langsung menyerah).
+  api.telegram.org kini dicoba juga lewat pengaturan proxy Windows
+  setelah koneksi langsung gagal (dulu: langsung menyerah).
   - PESAN TIDAK MENUNDA DASHBOARD. Semua pengiriman Telegram pindah ke
-    thread sendiri; pesan yang gagal terus dicoba ulang tiap 30 detik
-    sampai terkirim, tanpa pernah membuat statistik/dashboard tersendat.
+  thread sendiri; pesan yang gagal terus dicoba ulang tiap 30 detik
+  sampai terkirim, tanpa pernah membuat statistik/dashboard tersendat.
   - STATUS TELEGRAM TERLIHAT. Baris "Telegram" di dashboard (kartu
-    Jaringan) dan di alamat_ip.txt kini menuliskan keadaan sebenarnya:
-    terkirim / belum diisi / gagal kirim + sebabnya (mis. token salah).
+  Jaringan) dan di alamat_ip.txt kini menuliskan keadaan sebenarnya:
+  terkirim / belum diisi / gagal kirim + sebabnya (mis. token salah).
   - SUHU MATI KARENA PORT 8085 DIPAKAI PROGRAM LAIN. Web server sensor
-    (LibreHardwareMonitor) kini otomatis memakai port bebas berikutnya
-    bila 8085 sedang dipakai program lain - dulu suhu mati diam-diam.
+  (LibreHardwareMonitor) kini otomatis memakai port bebas berikutnya
+  bila 8085 sedang dipakai program lain - dulu suhu mati diam-diam.
   - SUHU MATI KARENA LHM LAMA TIDAK BISA DITUTUP. LibreHardwareMonitor
-    yang berjalan sebagai administrator tidak bisa dihentikan program
-    ini; kini tetap dijalankan ulang dengan pengaturan benar + kotak
-    Suhu menjelaskan cara menutupnya sendiri bila perlu.
+  yang berjalan sebagai administrator tidak bisa dihentikan program
+  ini; kini tetap dijalankan ulang dengan pengaturan benar + kotak
+  Suhu menjelaskan cara menutupnya sendiri bila perlu.
   - PENCOBAAN SUHU TIDAK BERHENTI DI 3X. Bila jendela izin Windows
-    terlewat, sensor dicoba nyalakan lagi setiap +-1 jam (dulu: menyerah
-    sampai program dijalankan ulang). Bila .NET Framework terlalu lama,
-    halaman unduhnya dibuka otomatis saat MULAI dijalankan.
+  terlewat, sensor dicoba nyalakan lagi setiap +-1 jam (dulu: menyerah
+  sampai program dijalankan ulang). Bila .NET Framework terlalu lama,
+  halaman unduhnya dibuka otomatis saat MULAI dijalankan.
 
 BARU DI VERSI 1.7.1  (perbaikan untuk PC yang internetnya lama siap)
 -------------------------------------------------------------------
   - ALAMAT IP KINI PASTI SAMPAI KE TELEGRAM. Bila internet PC baru
-    menyala lama (mis. Wi-Fi butuh beberapa menit untuk terhubung),
-    pesan alamat yang gagal terkirim saat program menyala kini
-    dicoba lagi otomatis tiap 30 detik sampai benar-benar terkirim.
-    (Dulu: bila IP lokal tidak berubah, pesan yang gagal itu tidak
-    pernah dicoba lagi sehingga bot Telegram tidak pernah memberi
-    alamat IP.)
+  menyala lama (mis. Wi-Fi butuh beberapa menit untuk terhubung),
+  pesan alamat yang gagal terkirim saat program menyala kini
+  dicoba lagi otomatis tiap 30 detik sampai benar-benar terkirim.
+  (Dulu: bila IP lokal tidak berubah, pesan yang gagal itu tidak
+  pernah dicoba lagi sehingga bot Telegram tidak pernah memberi
+  alamat IP.)
   - SENSOR SUHU TIDAK LAGI MATI HANYA KARENA INTERNET LAMBAR.
-    File sensor (LibreHardwareMonitor) yang gagal diunduh saat
-    program menyala (internet belum siap) kini dicoba lagi otomatis
-    tiap beberapa menit tanpa batas, tanpa jendela izin apa pun;
-    begitu unduhan selesai, sensor dinyalakan sendiri. Kotak Suhu
-    juga kini menjelaskan bila penyebabnya file belum terunduh.
+  File sensor (LibreHardwareMonitor) yang gagal diunduh saat
+  program menyala (internet belum siap) kini dicoba lagi otomatis
+  tiap beberapa menit tanpa batas, tanpa jendela izin apa pun;
+  begitu unduhan selesai, sensor dinyalakan sendiri. Kotak Suhu
+  juga kini menjelaskan bila penyebabnya file belum terunduh.
   - PERIKSA .NET FRAMEWORK LEBIH ANDAL. Windows 10 yang baru
-    menyala sering menjalankan PowerShell sangat lambat sehingga
-    pemeriksaan .NET 4.7.2 (syarat sensor suhu) tidak sempat
-    memberi jawaban dan penyebab suhu mati tidak ketahuan. Kini
-    dibaca langsung dari registry Windows - instan dan pasti.
+  menyala sering menjalankan PowerShell sangat lambat sehingga
+  pemeriksaan .NET 4.7.2 (syarat sensor suhu) tidak sempat
+  memberi jawaban dan penyebab suhu mati tidak ketahuan. Kini
+  dibaca langsung dari registry Windows - instan dan pasti.
   - Bila internet belum siap, alamat IP lokal tetap ditampilkan
-    (diambil dari kartu Wi-Fi/LAN), bukan "tidak terhubung".
+  (diambil dari kartu Wi-Fi/LAN), bukan "tidak terhubung".
 
 BARU DI VERSI 1.7
 -----------------
   - GRAFIK 24 JAM. Grafik CPU/RAM kini menampilkan 24 jam terakhir
-    (satu titik = rata-rata per menit). Ada tombol kecil di kotak
-    grafik untuk berganti tampilan 24 jam <-> 60 menit; pilihan
-    terakhir diingat di HP Anda.
+  (satu titik = rata-rata per menit). Ada tombol kecil di kotak
+  grafik untuk berganti tampilan 24 jam <-> 60 menit; pilihan
+  terakhir diingat di HP Anda.
   - SUHU LEBIH TANGGUH DI WINDOWS 10. Penyebab suhu mati yang paling
-    umum kini ditangani sendiri oleh program: .NET Framework 4.7.2
-    (syarat LibreHardwareMonitor 0.9.6 yang belum ada di Windows 10
-    lama) diperiksa lebih dulu lengkap dengan petunjuk memasangnya;
-    LibreHardwareMonitor yang mati atau salah atur dinyalakan ulang
-    otomatis; dan kotak Suhu kini menuliskan penyebab yang
-    sebenarnya, bukan pesan umum saja.
+  umum kini ditangani sendiri oleh program: .NET Framework 4.7.2
+  (syarat LibreHardwareMonitor 0.9.6 yang belum ada di Windows 10
+  lama) diperiksa lebih dulu lengkap dengan petunjuk memasangnya;
+  LibreHardwareMonitor yang mati atau salah atur dinyalakan ulang
+  otomatis; dan kotak Suhu kini menuliskan penyebab yang
+  sebenarnya, bukan pesan umum saja.
 
 BARU DI VERSI 1.6
 -----------------
   - PORT TIDAK LAGI MEMBUAT PROGRAM GAGAL. Dulu, bila port 8000 masih
-    dipakai (sisa proses lama / program lain), program langsung mati.
-    Sekarang: sisa Cek PC lama dihentikan dulu; bila port cuma
-    tertahan bekas koneksi lama (TIME_WAIT) tetap dipakai; bila
-    benar-benar dipakai program lain, otomatis pindah ke port bebas
-    berikutnya. Alamat terbaru selalu dikirim ke Telegram dan tertulis
-    di alamat_ip.txt.
+  dipakai (sisa proses lama / program lain), program langsung mati.
+  Sekarang: sisa Cek PC lama dihentikan dulu; bila port cuma
+  tertahan bekas koneksi lama (TIME_WAIT) tetap dipakai; bila
+  benar-benar dipakai program lain, otomatis pindah ke port bebas
+  berikutnya. Alamat terbaru selalu dikirim ke Telegram dan tertulis
+  di alamat_ip.txt.
   - STOP dan deteksi "sudah berjalan" kini mengenali Cek PC dari
-    folder mana pun di PC itu (dulu hanya folder yang sama).
+  folder mana pun di PC itu (dulu hanya folder yang sama).
 
 BARU DI VERSI 1.5
 -----------------
   - GRAFIK CPU/RAM DIPERBAIKI. Grafik 60 menit ternyata tidak pernah
-    menggambar sama sekali sejak versi pertama: data CPU & RAM yang
-    sudah dikumpulkan selalu terbuang karena penampung riwayatnya
-    salah tulis ukuran (nol). Sekarang data tersimpan dan grafik
-    menggambar garis CPU & RAM seperti mestinya.
+  menggambar sama sekali sejak versi pertama: data CPU & RAM yang
+  sudah dikumpulkan selalu terbuang karena penampung riwayatnya
+  salah tulis ukuran (nol). Sekarang data tersimpan dan grafik
+  menggambar garis CPU & RAM seperti mestinya.
   - Grafik kini memakai waktu PC sebagai patokan sumbu waktu, jadi
-    tetap benar walau jam HP dan jam PC berbeda; dan bila terjadi
-    kesalahan menggambar, pesannya tampil di kotak grafik (tidak
-    gagal diam-diam lagi).
+  tetap benar walau jam HP dan jam PC berbeda; dan bila terjadi
+  kesalahan menggambar, pesannya tampil di kotak grafik (tidak
+  gagal diam-diam lagi).
   - Sumber pembaruan pindah ke repo privat gall54p-web/Qw dengan repo
-    cadangan publik gall54p-web/CPU. Repo privat butuh token sekali
-    isi di config_github.txt (caranya di PANDUAN.txt); tanpa token,
-    pembaruan tetap jalan lewat repo cadangan.
+  cadangan publik gall54p-web/CPU. Repo privat butuh token sekali
+  isi di config_github.txt (caranya di PANDUAN.txt); tanpa token,
+  pembaruan tetap jalan lewat repo cadangan.
   - Perintah baru:  python cek_pc.py --cek-github  untuk memeriksa
-    hubungan ke repo pembaruan dan kebenaran token.
+  hubungan ke repo pembaruan dan kebenaran token.
 
 BARU DI VERSI 1.4
 -----------------
   - Pesan Telegram "program aktif" kini dikirim SEGERA saat program
-    dinyalakan. Dulu ia menunggu tunnel Cloudflare siap dulu (bisa
-    puluhan detik) sehingga pesan lama sampai; sekarang pesan pertama
-    berisi alamat lokal langsung meluncur, lalu alamat internet
-    dikirim menyusul begitu tunnel siap.
+  dinyalakan. Dulu ia menunggu tunnel Cloudflare siap dulu (bisa
+  puluhan detik) sehingga pesan lama sampai; sekarang pesan pertama
+  berisi alamat lokal langsung meluncur, lalu alamat internet
+  dikirim menyusul begitu tunnel siap.
   - Browser di PC TIDAK lagi dibuka otomatis saat program dinyalakan
-    atau dijalankan ulang setelah pembaruan (dashboard memang dipakai
-    dari HP/iPhone).
+  atau dijalankan ulang setelah pembaruan (dashboard memang dipakai
+  dari HP/iPhone).
   - cloudflared (tunnel Cloudflare) otomatis diganti versi terbaru
-    bila salinan di folder program sudah lebih tua dari +-120 hari.
+  bila salinan di folder program sudah lebih tua dari +-120 hari.
 
 BARU DI VERSI 1.3
 -----------------
   - Analisa 24 jam: program terus mencatat beban CPU dan RAM tiap
-    aplikasi selama 24 jam terakhir. Hasilnya tampil di dashboard
-    (bagian "Analisa 24 Jam"), tersimpan di laporan_24jam.txt, dan
-    ringkasannya dikirim ke Telegram sekali sehari (jam 20:00).
+  aplikasi selama 24 jam terakhir. Hasilnya tampil di dashboard
+  (bagian "Analisa 24 Jam"), tersimpan di laporan_24jam.txt, dan
+  ringkasannya dikirim ke Telegram sekali sehari (jam 20:00).
 
 BARU DI VERSI 1.2
 -----------------
   - Alamat PC (IP lokal + alamat internet) otomatis dikirim ke bot
-    Telegram setiap program dinyalakan dan setiap kali alamatnya
-    berubah. Pengaturannya ada di file config_telegram.txt.
+  Telegram setiap program dinyalakan dan setiap kali alamatnya
+  berubah. Pengaturannya ada di file config_telegram.txt.
   - Pembaruan otomatis: program mengecek repo GitHub
-    (gall54p-web/CPU) saat dinyalakan dan setiap 6 jam; bila ada
-    versi baru, ia mengunduh, memasang sendiri, lalu menjalankan
-    ulang dirinya.
+  (gall54p-web/CPU) saat dinyalakan dan setiap 6 jam; bila ada
+  versi baru, ia mengunduh, memasang sendiri, lalu menjalankan
+  ulang dirinya.
 
 Kebutuhan : Python 3.7+ dan modul psutil  (python -m pip install psutil)
             Modul qrcode opsional, untuk kode QR di terminal.
@@ -263,7 +284,7 @@ except ImportError:
     print("    python -m pip install psutil")
     sys.exit(1)
 
-__version__ = "1.11.1"
+__version__ = "1.12.0"
 IS_WINDOWS = platform.system() == "Windows"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TUNNEL_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
@@ -310,6 +331,11 @@ ANALISA_JENDELA = 24 * 3600.0     # data lebih tua dari ini dibuang
 ANALISA_SIMPAN = 300.0            # simpan ke file tiap 5 menit
 LAPOR_JAM = 20                    # jam kirim laporan harian ke Telegram
 
+# v1.12: pemeriksaan kesehatan seluruh komponen PC (kartu "Kesehatan
+# Komponen" di dashboard) - dikumpulkan tiap 1 menit di thread sendiri.
+SEHAT_INTERVAL = 60.0
+SEHAT_SEMBUH_JEDA = 3600.0        # jeda ulang siaga Telegram komponen kritis
+
 # LibreHardwareMonitor: program gratis sumber data suhu di Windows.
 LHM_DIR = os.path.join(BASE_DIR, "LibreHardwareMonitor")
 LHM_EXE = os.path.join(LHM_DIR, "LibreHardwareMonitor.exe")
@@ -345,6 +371,7 @@ TG = {"token": "", "chat": "", "on": False, "siap": False,
       "last_key": None, "last_time": 0.0, "err_time": 0.0,
       "err": "", "ok_time": 0.0, "pakai_proxy": False, "dari_cli": False,
       "mulai_terkirim": False, "kirim_ip": None, "kirim_key": None,
+      "sehat_t": 0.0, "sehat_pulih": True,     # v1.12: siaga kesehatan
       "kunci": threading.Lock()}
 
 # v1.8: waktu modifikasi config_telegram.txt yang terakhir dibaca
@@ -792,12 +819,45 @@ def telegram_kirim_pesanan():
         TG["last_time"] = time.time()
 
 
+def telegram_siaga_kesehatan():
+    """v1.12: kabari bot bila ada komponen PC yang KRITIS.
+
+    Untuk PC yang menyala 24 jam: disk yang mulai rusak, suhu yang
+    menahun, atau jaringan yang putus langsung dikirim ke Telegram.
+    Selama masih kritis, pengingat diulang paling cepat 1 jam sekali
+    (tidak membanjiri chat); saat semua komponen pulih, kabar
+    "kembali sehat" dikirim sekali.
+    """
+    if MONITOR is None:
+        return
+    kh = MONITOR.kesehatan or {}
+    if not kh.get("komponen"):
+        return
+    kritis = [k for k in kh["komponen"] if k["status"] == "crit"]
+    if kritis:
+        if time.time() - TG["sehat_t"] < SEHAT_SEMBUH_JEDA:
+            return
+        baris = ["[CekPC] KESEHATAN PC: KRITIS"]
+        for k in kritis[:6]:
+            baris.append("  - %s: %s (%s)" % (k["nama"], k["teks"],
+                                              k["catatan"] or "-"))
+        baris.append("Segera periksa PC ini.")
+        if kirim_telegram("\n".join(baris)):
+            TG["sehat_t"] = time.time()
+            TG["sehat_pulih"] = False
+    elif (kh.get("status") == "ok" and TG["sehat_t"]
+          and not TG["sehat_pulih"]):
+        if kirim_telegram("[CekPC] Kesehatan PC kembali SEHAT."):
+            TG["sehat_pulih"] = True
+
+
 def telegram_loop():
     """Thread pengirim Telegram: muat ulang config + kirim sampai terkirim."""
     while True:
         try:
             muat_ulang_telegram()
             telegram_kirim_pesanan()
+            telegram_siaga_kesehatan()          # v1.12: siaga komponen kritis
             if MONITOR is not None:
                 MONITOR.laporan_harian()
         except Exception:
@@ -1647,6 +1707,259 @@ def analisa_teks(ringkas, hostname):
 
 
 # ==================================================================
+#  KESEHATAN PC - satu kesimpulan untuk semua komponen (v1.12)
+# ==================================================================
+# PC yang menyala 24 jam perlu dipantau KOMPONENnya, bukan hanya beban
+# CPU/RAM: disk yang mulai rusak (SMART), suhu yang menahun tinggi,
+# baterai yang sekarat, GPU bermasalah, sampai jaringan yang putus
+# tanpa terasa. Bagian ini merangkum status tiap komponen menjadi
+# SEHAT / WASPADA / KRITIS (titik hijau / kuning / merah di kartu
+# "Kesehatan Komponen" dashboard), plus siaga Telegram bila ada yang
+# kritis. Pembacaan yang lambat (disk fisik, GPU, internet) berjalan
+# di thread kesehatan_loop, bukan di jalur statistik, sehingga
+# dashboard tetap segar tiap 2 detik seperti biasa.
+
+
+def kesehatan_kosong():
+    """Struktur kesehatan sebelum data pertama terkumpul."""
+    return {"ts": 0.0, "status": "na", "ringkas": "",
+            "komponen": [], "catatan": "mengumpulkan data kesehatan..."}
+
+
+def _ambang(nilai, waspada, kritis):
+    """Status ok/warn/crit dari sebuah angka; na bila tak terbaca."""
+    if nilai is None:
+        return "na"
+    if nilai >= kritis:
+        return "crit"
+    if nilai >= waspada:
+        return "warn"
+    return "ok"
+
+
+def _status_terburuk(daftar):
+    """Status terburuk dari daftar status (na tidak ikut menurunkan)."""
+    if "crit" in daftar:
+        return "crit"
+    if "warn" in daftar:
+        return "warn"
+    if "ok" in daftar:
+        return "ok"
+    return "na"
+
+
+def internet_ada(timeout=3.0):
+    """Cek sambungan internet: buka TCP ke DNS Google tanpa mengirim
+    data (tanpa SSL, jadi jaringan kantor yang mengganti sertifikat
+    pun tidak menghalangi)."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        s.connect(("8.8.8.8", 53))
+        s.close()
+        return True
+    except Exception:
+        return False
+
+
+def sehat_disk_fisik():
+    """Kesehatan disk fisik (SMART) lewat PowerShell - Windows saja.
+
+    Get-PhysicalDisk memberi status Healthy / Warning / Unhealthy per
+    disk. PC lama yang tidak punya cmdlet ini (atau bukan Windows)
+    menghasilkan None sehingga komponennya tampil "tidak terbaca",
+    bukan salah lapor.
+    """
+    if not IS_WINDOWS:
+        return None
+    data = ps_json("Get-PhysicalDisk | Select-Object FriendlyName, MediaType, HealthStatus", 6.0)
+    if not data:
+        return None
+    hasil = []
+    for d in data:
+        raw = str(d.get("HealthStatus") or "").lower()
+        if "unhealthy" in raw or "error" in raw or "fail" in raw:
+            status, teks = "crit", "rusak"
+        elif "warning" in raw or "pred" in raw:
+            status, teks = "warn", "waspada"
+        elif "healthy" in raw or raw == "ok":
+            status, teks = "ok", "sehat"
+        else:
+            status, teks = "na", str(d.get("HealthStatus") or "?")
+        hasil.append({"nama": str(d.get("FriendlyName") or "disk")[:28],
+                      "media": str(d.get("MediaType") or "-")[:8],
+                      "status": status, "teks": teks})
+    return hasil or None
+
+
+def sehat_gpu():
+    """Status GPU lewat PowerShell (Windows saja)."""
+    if not IS_WINDOWS:
+        return None
+    data = ps_json("Get-CimInstance Win32_VideoController | Select-Object Name, Status", 5.0)
+    if not data:
+        return None
+    hasil = []
+    for d in data:
+        raw = str(d.get("Status") or "").lower()
+        if raw == "ok":
+            status = "ok"
+        elif "error" in raw:
+            status = "crit"
+        elif "degraded" in raw:
+            status = "warn"
+        else:
+            status = "na"
+        hasil.append({"nama": str(d.get("Name") or "GPU")[:40], "status": status})
+    return hasil or None
+
+
+def sehat_baterai():
+    """Keadaan baterai lewat psutil; None bila PC tidak punya baterai."""
+    fn = getattr(psutil, "sensors_battery", None)
+    if not fn:
+        return None
+    try:
+        b = fn()
+    except Exception:
+        return None
+    if b is None or b.percent is None:
+        return None
+    return {"percent": float(b.percent), "plugged": bool(b.power_plugged)}
+
+
+def susun_kesehatan(st):
+    """Satu putaran pemeriksaan seluruh komponen PC (v1.12).
+
+    Data ringan (CPU/RAM/suhu/disk/uptime) diambil dari snapshot
+    Monitor; data yang lambat (kesehatan disk fisik, GPU, internet)
+    dibaca langsung di sini. Dipanggil kesehatan_loop di thread
+    sendiri, jadi dashboard tidak pernah tersendat.
+    """
+    komponen = []
+
+    def tambah(nama, status, teks, catatan=""):
+        komponen.append({"nama": nama, "status": status, "teks": teks,
+                         "catatan": (catatan or "")[:140]})
+
+    # CPU - beban saat ini
+    cpu = st.get("cpu") or {}
+    cpu_pct = cpu.get("percent")
+    fr = cpu.get("freq_mhz")
+    tambah("CPU", _ambang(cpu_pct, 85, 95),
+           "-" if cpu_pct is None else "%.0f%%" % cpu_pct,
+           (st.get("cpu_name") or "")
+           + ("" if not fr else " - %.2f GHz" % (fr / 1000.0)))
+
+    # RAM - kepenuhan memori
+    ram = st.get("ram") or {}
+    tambah("RAM", _ambang(ram.get("percent"), 80, 92),
+           "-" if ram.get("percent") is None else "%.0f%%" % ram["percent"],
+           "%s / %s - swap %.0f%%" % (fmt_size(ram.get("used")),
+                                      fmt_size(ram.get("total")),
+                                      ram.get("swap_percent") or 0.0))
+
+    # Penyimpanan - partisi yang paling penuh
+    disks = st.get("disks") or []
+    if disks:
+        penuh = max(disks, key=lambda d: d.get("percent") or 0)
+        rincian = ", ".join("%s %.0f%%" % (d.get("device", "?"),
+                                           d.get("percent") or 0)
+                            for d in disks[:4])
+        tambah("Penyimpanan", _ambang(penuh.get("percent"), 85, 95),
+               "%.0f%%" % (penuh.get("percent") or 0), rincian)
+    else:
+        tambah("Penyimpanan", "na", "-", "belum terbaca")
+
+    # Disk fisik - kesehatan SMART dari Windows
+    fisik = sehat_disk_fisik()
+    if fisik:
+        worst = _status_terburuk([f["status"] for f in fisik])
+        tambah("Disk Fisik", worst,
+               {"ok": "sehat", "warn": "perhatian",
+                "crit": "rusak"}.get(worst, "-"),
+               "; ".join("%s (%s): %s" % (f["nama"], f["media"], f["teks"])
+                         for f in fisik[:3]))
+    else:
+        tambah("Disk Fisik", "na", "-", "status SMART tidak terbaca")
+
+    # Suhu - sensor terpanas
+    temps = st.get("temps") or []
+    if temps:
+        panas = max(temps, key=lambda t: t.get("value") or 0)
+        v = panas.get("value")
+        tambah("Suhu", _ambang(v, 70, 85),
+               "-" if v is None else "%.0f\u00b0C" % v,
+               "terpanas: %s" % (panas.get("label") or "-"))
+    else:
+        tambah("Suhu", "na", "-",
+               (st.get("temps_note") or "sensor belum terbaca")[:140])
+
+    # GPU
+    gpu = sehat_gpu()
+    if gpu:
+        worst = _status_terburuk([g["status"] for g in gpu])
+        tambah("GPU", worst,
+               {"ok": "sehat", "warn": "perhatian",
+                "crit": "masalah"}.get(worst, "-"),
+               "; ".join(g["nama"] for g in gpu[:2]))
+    else:
+        tambah("GPU", "na", "-", "tidak terbaca")
+
+    # Baterai
+    bat = sehat_baterai()
+    if bat:
+        if bat["plugged"] or bat["percent"] >= 30:
+            status = "ok"
+        elif bat["percent"] >= 15:
+            status = "warn"
+        else:
+            status = "crit"
+        tambah("Baterai", status,
+               "%.0f%%%s" % (bat["percent"],
+                             " (diisi)" if bat["plugged"] else ""),
+               "cadangan bila listrik padam")
+    else:
+        tambah("Baterai", "na", "-", "PC desktop - tanpa baterai")
+
+    # Jaringan - IP lokal + sambungan internet
+    ip = (st.get("net") or {}).get("ip")
+    if ip and ip != "127.0.0.1":
+        if internet_ada():
+            tambah("Jaringan", "ok", "tersambung",
+                   "IP %s - internet OK" % ip)
+        else:
+            tambah("Jaringan", "warn", "lokal saja",
+                   "IP %s - internet tidak terjangkau (notif tertunda)" % ip)
+    else:
+        tambah("Jaringan", "crit", "putus", "tidak ada IP lokal")
+
+    # Sistem - lama menyala tanpa henti
+    up = st.get("uptime")
+    if up:
+        hari, jam = int(up // 86400), int(up % 86400 // 3600)
+        catatan = "menyala %d hari %d jam tanpa henti" % (hari, jam)
+        if up >= 30 * 86400:
+            catatan += " - sudah lama; restart berkala menyegarkan Windows"
+        tambah("Sistem", "ok",
+               ("%d hari" % hari) if hari else ("%d jam" % jam), catatan)
+    else:
+        tambah("Sistem", "na", "-", "lama menyala tidak terbaca")
+
+    kritis = [k["nama"] for k in komponen if k["status"] == "crit"]
+    waspada = [k["nama"] for k in komponen if k["status"] == "warn"]
+    if kritis:
+        ringkas = "kritis: " + ", ".join(kritis)
+    elif waspada:
+        ringkas = "waspada: " + ", ".join(waspada)
+    else:
+        ringkas = "semua komponen sehat"
+    return {"ts": time.time(), "status": _status_terburuk(
+                [k["status"] for k in komponen]),
+            "ringkas": ringkas[:160], "komponen": komponen, "catatan": ""}
+
+
+# ==================================================================
 #  MONITOR - thread pengumpul data PC
 # ==================================================================
 
@@ -1656,6 +1969,7 @@ class Monitor(threading.Thread):
         super().__init__(daemon=True)
         self.lock = threading.Lock()
         self.state = {}
+        self.kesehatan = kesehatan_kosong()   # v1.12: status seluruh komponen
         self.hostname = platform.node() or "PC"
         self.os_name = "%s %s (%s)" % (platform.system(), platform.release(), platform.machine())
         self.cpu_name = ""
@@ -1864,6 +2178,25 @@ class Monitor(threading.Thread):
                 kosong = 0
             time.sleep(TEMP_INTERVAL)
 
+    # ---------------------------------------------------------- kesehatan
+    def kesehatan_loop(self):
+        """v1.12: kumpulkan status kesehatan seluruh komponen tiap menit.
+
+        Berjalan di thread sendiri karena pembacaan kesehatan disk
+        fisik / GPU / internet bisa memakan beberapa detik - statistik
+        dan dashboard tidak pernah ikut menunggu.
+        """
+        time.sleep(4.0)          # tunggu data dasar (CPU/RAM) terkumpul
+        while True:
+            try:
+                self.kesehatan = susun_kesehatan(self.snapshot())
+            except Exception as e:
+                try:
+                    log("[!] pemeriksaan kesehatan gagal: %r" % (e,))
+                except Exception:
+                    pass
+            time.sleep(SEHAT_INTERVAL)
+
     # ---------------------------------------------------------- disk
     def read_disks(self):
         out = []
@@ -1998,6 +2331,7 @@ class Monitor(threading.Thread):
 
     def run(self):
         threading.Thread(target=self.temp_loop, daemon=True).start()
+        threading.Thread(target=self.kesehatan_loop, daemon=True).start()
         while True:
             t0 = time.time()
             try:
@@ -2088,6 +2422,13 @@ class Monitor(threading.Thread):
             return
         teks = analisa_teks(analisa_ringkas(self.analisa, time.time()),
                             self.hostname)
+        # v1.12: laporan harian membawa kesimpulan kesehatan komponen
+        kh = self.kesehatan or {}
+        if kh.get("komponen"):
+            teks += "\n\nKesehatan PC : %s (%s)" % (
+                {"ok": "SEHAT", "warn": "WASPADA", "crit": "KRITIS",
+                 "na": "-"}.get(kh.get("status"), "-"),
+                kh.get("ringkas") or "-")
         if kirim_telegram(teks):
             self.analisa["lapor_hari"] = hari
             self.simpan_analisa()
