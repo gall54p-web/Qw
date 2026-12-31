@@ -691,7 +691,8 @@ MASALAH UMUM
     - Pastikan jaringan bertanda "Private" (bukan "Public") di
       Windows pada kedua PC.
     - PC anak harus sudah menjalankan v1.10 (lihat baris LAN di
-      dashboard anak: "anak - lewat pusat ...").
+      dashboard anak: "anak - lewat pusat ..."). Kalau masih
+      v1.9, salin folder program dari pusat dulu.
     - Tunggu ±2 menit setelah kedua program menyala.
     - Masih juga tidak? Rinciannya ada di cek_pc.log kedua PC.
 
