@@ -310,6 +310,25 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
 .prow b{font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--green);
   min-width:54px;text-align:right;font-weight:700}
 .prow span{font-size:11px;color:var(--dim);min-width:66px;text-align:right;font-variant-numeric:tabular-nums}
+.sehat-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.badge{padding:6px 14px;border-radius:999px;font-weight:800;font-size:14px;
+  letter-spacing:.6px;background:var(--green2);color:var(--green)}
+.card.warn .badge{background:rgba(255,180,84,.16);color:var(--amber)}
+.card.crit .badge{background:rgba(255,93,93,.16);color:var(--red)}
+.hrow{display:flex;align-items:center;gap:9px;padding:7px 0;
+  border-bottom:1px dashed rgba(30,42,56,.75);font-size:12.5px}
+.hrow:last-child{border-bottom:none}
+.hdot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--green)}
+.hdot.warn{background:var(--amber)}
+.hdot.crit{background:var(--red)}
+.hdot.na{background:#5a6675}
+.hnm{font-weight:700;min-width:86px}
+.hcat{flex:1;color:var(--dim);font-size:11px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.hval{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.hval.warn{color:var(--amber)}
+.hval.crit{color:var(--red)}
+.hval.na{color:var(--dim);font-weight:400}
 .foot{text-align:center;color:var(--dim);font-size:10.5px;margin:6px 0 4px}
 </style>
 </head>
@@ -323,6 +342,15 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
 </header>
 
 <div id="offline" class="offline hidden">Koneksi ke PC terputus. Mencoba lagi...</div>
+
+<section class="card" id="card-sehat">
+  <div class="sec"><h2>Kesehatan Komponen</h2><span class="note" id="sehat-sub">memeriksa...</span></div>
+  <div class="sehat-top">
+    <span class="badge" id="sehat-badge">...</span>
+    <span class="hint" id="sehat-ringkas">memeriksa seluruh komponen PC</span>
+  </div>
+  <div id="sehat-list"></div>
+</section>
 
 <section class="card" id="card-cpu">
   <div class="sec"><h2>CPU</h2><span class="note" id="cpu-sub"></span></div>
@@ -563,12 +591,38 @@ function tickA(){j('/api/analisa').then(function(d){
   $('anram').innerHTML=h||'<p class="hint">Belum ada data.</p>';
 }).catch(function(){});}
 
+// v1.12: kartu Kesehatan Komponen - status tiap komponen PC
+var SEHAT_LBL={ok:'SEHAT',warn:'WASPADA',crit:'KRITIS',na:'-'};
+function renderSehat(d){
+  if(!d||!d.komponen||!d.komponen.length){
+    $('sehat-sub').textContent=(d&&d.catatan)||'memeriksa...';
+    return;}
+  var map={ok:'',warn:'warn',crit:'crit'};
+  $('sehat-badge').textContent=SEHAT_LBL[d.status]||'-';
+  $('card-sehat').className='card '+(map[d.status]||'');
+  $('sehat-ringkas').textContent=d.ringkas||'';
+  try{$('sehat-sub').textContent='diperiksa '
+    +new Date((d.ts||0)*1000).toLocaleTimeString('id-ID',
+      {hour:'2-digit',minute:'2-digit'})+' - otomatis tiap 1 menit';}
+  catch(e){$('sehat-sub').textContent='otomatis tiap 1 menit';}
+  var h='',i,k;
+  for(i=0;i<d.komponen.length;i++){k=d.komponen[i];
+    h+='<div class="hrow"><span class="hdot '+(k.status||'na')+'"></span>'
+      +'<span class="hnm">'+esc(k.nama)+'</span>'
+      +'<span class="hcat">'+esc(k.catatan||'')+'</span>'
+      +'<span class="hval '+(k.status||'na')+'">'+esc(k.teks||'-')+'</span></div>';}
+  $('sehat-list').innerHTML=h;
+}
+function tickS(){j('/api/kesehatan').then(function(d){
+  renderSehat(d);}).catch(function(){});}
+
 window.addEventListener('resize',draw);
 
 setInterval(tick,2000);
 setInterval(tickH,7000);
 setInterval(tickA,60000);
-tick();tickH();tickA();
+setInterval(tickS,15000);
+tick();tickH();tickA();tickS();
 </script>
 </body>
 </html>
@@ -690,6 +744,15 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(401, '{"error":"masukkan PIN"}', "application/json; charset=utf-8")
             elif MONITOR:
                 self._send(200, json.dumps(MONITOR.history()),
+                           "application/json; charset=utf-8")
+            else:
+                self._send(503, '{"error":"belum siap"}', "application/json; charset=utf-8")
+            return
+        if path == "/api/kesehatan":
+            if not self._ok():
+                self._send(401, '{"error":"masukkan PIN"}', "application/json; charset=utf-8")
+            elif MONITOR:
+                self._send(200, json.dumps(MONITOR.kesehatan),
                            "application/json; charset=utf-8")
             else:
                 self._send(503, '{"error":"belum siap"}', "application/json; charset=utf-8")
@@ -864,7 +927,7 @@ def start_background(args):
     else:
         log("[i] Notifikasi Telegram belum aktif. Isi config_telegram.txt -")
         log("    v1.8: tanpa restart, begitu disimpan langsung aktif sendiri")
-        log("    (caranya di PANDUAN.txt).")
+        log("    (carinya di PANDUAN.txt).")
     # v1.4: browser di PC tidak lagi dibuka otomatis - dashboard
     # ditujukan dibuka dari HP/iPhone, bukan di PC sendiri.
 
@@ -963,7 +1026,7 @@ def main():
 
     ap = argparse.ArgumentParser(
         prog="cek_pc.py",
-        description="Pantau kondisi PC (CPU, RAM, disk, suhu, jaringan, proses) dari browser iPhone/HP.",
+        description="Pantau kondisi & kesehatan PC (CPU, RAM, disk, suhu, GPU, jaringan, proses) dari browser iPhone/HP.",
         epilog="contoh: python cek_pc.py --internet --port 8000 --pin 123456")
     ap.add_argument("--port", type=int, default=8000, help="port server (default: 8000)")
     ap.add_argument("--internet", action="store_true",
@@ -1078,6 +1141,7 @@ def main():
         log("               repo utama privat: token belum diisi di")
         log("               config_github.txt (caranya: PANDUAN.txt)")
     log("  Analisa    : beban per aplikasi, 24 jam terakhir")
+    log("  Kesehatan  : seluruh komponen diperiksa tiap 1 menit (v1.12)")
     log("=" * 60)
 
     # v1.8: pesan "program aktif" + alamat kini dikirim oleh telegram_loop
