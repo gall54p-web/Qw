@@ -761,7 +761,7 @@ def tes_v1_8():
 def tes_v1_9():
     """v1.9: jaringan yang menyisipkan sertifikat SSL sendiri (kantor,
     antivirus, hotspot) tidak lagi membuat pengiriman Telegram kandas."""
-    assert cek_pc.__version__ == "1.9", cek_pc.__version__
+    assert cek_pc.versi_tuple(cek_pc.__version__) >= (1, 9), cek_pc.__version__
     asli_TG = dict(cek_pc.TG)
     asli_build = urllib.request.build_opener
     asli_urlretrieve = urllib.request.urlretrieve
@@ -882,6 +882,281 @@ def tes_v1_9():
     print("Cek fitur v1.9 (kirim tetap jalan walau sertifikat SSL tak dikenal) lulus.")
 
 
+def tes_v1_9_1():
+    """v1.10 (perbaikan v1.9.1): LibreHardwareMonitor yang berjalan dari
+    folder lain tidak lagi membuat MULAI_CEK_PC.bat crash, dan pemulihan
+    suhu di latar belakang tidak lagi menganggap file "sudah ada"."""
+    assert cek_pc.versi_tuple(cek_pc.__version__) >= (1, 10), cek_pc.__version__
+
+    # ---- 1) atur_lhm tidak crash walau folder LibreHardwareMonitor belum ada
+    #         (dulu: FileNotFoundError saat menulis config) ----
+    with tempfile.TemporaryDirectory() as tmp:
+        asli_config, asli_port_lhm = cek_pc.LHM_CONFIG, cek_pc.port_lhm
+        try:
+            folder = os.path.join(tmp, "LibreHardwareMonitor")
+            cek_pc.LHM_CONFIG = os.path.join(folder, "LibreHardwareMonitor.config")
+            cek_pc.port_lhm = lambda: cek_pc.LHM_PORT
+            assert not os.path.isdir(folder)
+            cek_pc.atur_lhm()            # dulu crash di sini
+            assert os.path.isfile(cek_pc.LHM_CONFIG)
+            assert isi_config()["runWebServerMenuItem"] == "true"
+        finally:
+            cek_pc.LHM_CONFIG = asli_config
+            cek_pc.port_lhm = asli_port_lhm
+
+    # ---- 2) LHM dari folder lain berjalan + file kita belum ada:
+    #         file disiapkan dulu, LHM lama dihentikan, instance baru jalan
+    #         (dulu: crash FileNotFoundError di atur_lhm) ----
+    dipanggil = {"unduh": 0, "atur": 0, "start": 0}
+    asli = {n: getattr(cek_pc, n) for n in ("IS_WINDOWS", "lhm_proses",
+                                            "baca_suhu_lhm", "dotnet_release",
+                                            "unduh_lhm", "atur_lhm", "LHM_EXE",
+                                            "SUHU_SEBAB")}
+    asli_startfile = getattr(os, "startfile", None)
+
+    class ProsesLama:                 # LHM dari folder lain; bisa dihentikan
+        def terminate(self):
+            pass
+
+        def kill(self):
+            pass
+
+        def wait(self, timeout=None):
+            pass
+
+    def startfile_palsu(jalur, *a):
+        dipanggil["start"] += 1
+
+    try:
+        cek_pc.IS_WINDOWS = True
+        cek_pc.lhm_proses = lambda: ProsesLama()
+        cek_pc.baca_suhu_lhm = lambda: ([], "sandi")
+        cek_pc.dotnet_release = lambda: 461808
+        cek_pc.unduh_lhm = lambda hening=False: \
+            dipanggil.__setitem__("unduh", dipanggil["unduh"] + 1) or True
+        cek_pc.atur_lhm = lambda: dipanggil.__setitem__("atur", dipanggil["atur"] + 1)
+        cek_pc.LHM_EXE = os.path.join(tempfile.gettempdir(), "LHM_tidak_ada.exe")
+        os.startfile = startfile_palsu
+        assert cek_pc.setup_suhu() is True          # mode penuh (MULAI .bat)
+        assert dipanggil == {"unduh": 1, "atur": 1, "start": 1}, dipanggil
+        assert cek_pc.SUHU_SEBAB == ""
+    finally:
+        for n, v in asli.items():
+            setattr(cek_pc, n, v)
+        if asli_startfile is None:
+            del os.startfile
+        else:
+            os.startfile = asli_startfile
+
+    # ---- 3) hanya_siapkan kini benar-benar menyiapkan file yang belum ada
+    #         (dulu: dianggap "sudah terpasang", unduhan tak pernah jalan) ----
+    dipanggil2 = {"unduh": 0, "atur": 0, "start": 0}
+    try:
+        cek_pc.IS_WINDOWS = True
+        cek_pc.lhm_proses = lambda: ProsesLama()
+        cek_pc.baca_suhu_lhm = lambda: ([], "sandi")
+        cek_pc.dotnet_release = lambda: 461808
+        cek_pc.unduh_lhm = lambda hening=False: \
+            dipanggil2.__setitem__("unduh", dipanggil2["unduh"] + 1) or True
+        cek_pc.atur_lhm = lambda: dipanggil2.__setitem__("atur", dipanggil2["atur"] + 1)
+        cek_pc.LHM_EXE = os.path.join(tempfile.gettempdir(), "LHM_tidak_ada.exe")
+
+        def startfile_palsu2(jalur, *a):
+            dipanggil2["start"] += 1
+        os.startfile = startfile_palsu2
+
+        assert cek_pc.setup_suhu(otomatis=True, hanya_siapkan=True) is True
+        assert dipanggil2 == {"unduh": 1, "atur": 1, "start": 0}, dipanggil2
+    finally:
+        for n, v in asli.items():
+            setattr(cek_pc, n, v)
+        if asli_startfile is None:
+            del os.startfile
+        else:
+            os.startfile = asli_startfile
+
+    # ---- 4) port sensor: LHM dari folder lain menahan 8085 -> port lain;
+    #         LHM milik sendiri -> 8085 dipakai apa adanya ----
+    class Pemegang:
+        def __init__(self, nama, jalur):
+            self.nama, self.jalur = nama, jalur
+
+        def name(self):
+            return self.nama
+
+        def exe(self):
+            return self.jalur
+
+    class PemegangKeras(Pemegang):
+        def exe(self):
+            raise OSError("access denied")
+
+    asli_pemegang = cek_pc.pemegang_port
+    asli_lhm_port, asli_lhm_exe = cek_pc.LHM_PORT, cek_pc.LHM_EXE
+    try:
+        cek_pc.LHM_PORT = 8085
+        cek_pc.LHM_EXE = r"C:\CekPC\LibreHardwareMonitor\LibreHardwareMonitor.exe"
+        cek_pc.pemegang_port = lambda port: (
+            Pemegang("librehardwaremonitor.exe", r"D:\folder_lain\LHM.exe")
+            if port == 8085 else None)
+        assert cek_pc.port_lhm() != 8085    # LHM orang lain: cari port lain
+        cek_pc.pemegang_port = lambda port: (
+            Pemegang("librehardwaremonitor.exe", cek_pc.LHM_EXE)
+            if port == 8085 else None)
+        assert cek_pc.port_lhm() == 8085    # LHM kita sendiri: bukan masalah
+        cek_pc.pemegang_port = lambda port: (
+            PemegangKeras("librehardwaremonitor.exe", "-")
+            if port == 8085 else None)
+        assert cek_pc.port_lhm() != 8085    # tak bisa diperiksa: cari port lain
+    finally:
+        cek_pc.pemegang_port = asli_pemegang
+        cek_pc.LHM_PORT = asli_lhm_port
+        cek_pc.LHM_EXE = asli_lhm_exe
+
+    print("Cek fitur perbaikan v1.9.1 (LHM dari folder lain tanpa crash) lulus.")
+
+
+def tes_v1_10():
+    """v1.10: LAN pusat/anak - /pc di bot, anak terpantau di dashboard
+    pusat (pemilih PC), berkas .bat firewall dibuat sendiri."""
+    assert cek_pc.__version__ == "1.10", cek_pc.__version__
+    asli_LAN = {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list)
+                    else v) for k, v in cek_pc.LAN.items() if k != "kunci"}
+    asli_mon = cek_pc.MONITOR
+
+    # ---- 1) /pc di bot: pusat + semua anak, umur laporan, saring nama ----
+    try:
+        cek_pc.LAN["status_anak"] = {
+            "anak-a": {"nama": "ANAK-A", "teks": "ANAK-A\nCPU 5%", "t": time.time()},
+            "anak-b": {"nama": "ANAK-B", "teks": "ANAK-B\nCPU 90%",
+                       "t": time.time() - 2 * 3600},
+        }
+        jawab = cek_pc.telegram_jawab_perintah("/pc")
+        assert "ANAK-A" in jawab and "ANAK-B" in jawab and "pusat" in jawab, jawab
+        assert "baru saja" in jawab and "2 jam lalu" in jawab, jawab
+        assert "CPU 5%" in jawab and "CPU 90%" in jawab, jawab
+        satu = cek_pc.telegram_jawab_perintah("/pc ANAK-B")
+        assert "ANAK-B" in satu and "ANAK-A" not in satu, satu
+        kosong = cek_pc.telegram_jawab_perintah("/pc xyz")
+        assert "Tidak ada PC yang cocok" in kosong, kosong
+        bantuan = cek_pc.telegram_jawab_perintah("/help")
+        assert "/pc" in bantuan and "help" not in bantuan[:20], bantuan
+        assert cek_pc.telegram_jawab_perintah("halo") == ""  # bukan perintah
+    finally:
+        cek_pc.LAN["status_anak"] = asli_LAN.get("status_anak", {})
+
+    # ---- 2) alur detak -> dashboard: server pusat sungguhan di localhost ----
+    snap = {"hostname": "ANAK-A", "os": "Windows 11", "uptime": 3600,
+            "cpu": {"percent": 7.0, "per_core": [3.0, 11.0], "freq_mhz": 2600},
+            "cpu_name": "Intel i5", "ram": {"percent": 41.0, "used": 6.5e9,
+                                            "total": 16e9, "swap_percent": 3},
+            "temps": [], "temps_note": "tidak ada", "disks": [],
+            "net": {"ip": "192.168.1.7", "down": 1000, "up": 200},
+            "telegram": "aktif", "lan": "anak", "processes": []}
+
+    def buka(path, data=None):
+        req = urllib.request.Request("http://127.0.0.1:%d%s" % (port, path), data=data)
+        with urllib.request.urlopen(req, timeout=6) as r:
+            return r.read()
+
+    asli_status_file = cek_pc.LAN_STATUS_FILE
+    with tempfile.TemporaryDirectory() as tmp:
+        cek_pc.LAN_STATUS_FILE = os.path.join(tmp, "lan_status.json")
+        server = ThreadingHTTPServer(("127.0.0.1", 0), cek_pc.Handler)
+        port = server.server_address[1]
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            # anak mengirim detak (teks + snapshot lengkap) ke pusat
+            isi = json.dumps({"nama_pc": "ANAK-A", "teks": "ANAK-A\nCPU 7%",
+                              "status": snap}).encode("utf-8")
+            assert json.loads(buka("/lan/detak", data=isi).decode("utf-8"))["ok"] is True
+
+            # pemilih PC di dashboard: pusat + anak beserta umurnya
+            d = json.loads(buka("/api/pcs").decode("utf-8"))
+            assert d["pusat"] and len(d["anak"]) == 1, d
+            assert d["anak"][0]["key"] == "anak-a" and d["anak"][0]["nama"] == "ANAK-A", d
+            assert d["anak"][0]["umur"] == "baru saja", d
+
+            # dashboard memantau anak: snapshot anak + tanda umur
+            s = json.loads(buka("/api/stats?pc=ANAK-A").decode("utf-8"))
+            assert s["hostname"] == "ANAK-A" and s["cpu"]["percent"] == 7.0, s
+            assert s["peran"] == "anak" and s["pc"] == "ANAK-A" and s["umur"] >= 0, s
+
+            # pusat sendiri tetap LIVE (tanpa ?pc=)
+            m = cek_pc.Monitor()
+            m._tick()
+            cek_pc.MONITOR = m
+            me = json.loads(buka("/api/stats").decode("utf-8"))
+            assert me.get("hostname") and "peran" not in me, me
+
+            # anak yang tak dikenal -> 404 jelas
+            try:
+                buka("/api/stats?pc=tidak-ada")
+                assert False, "harus 404"
+            except urllib.error.HTTPError as e:
+                assert e.code == 404, e
+
+            # server berkas pusat: version.txt + manifest + file dengan SHA-1
+            assert buka("/lan/version.txt").decode("utf-8").strip()
+            man = json.loads(buka("/lan/manifest").decode("utf-8"))
+            nama_berkas = [b["nama"] for b in man["berkas"]]
+            assert "cek_pc.py" in nama_berkas and "version.txt" in nama_berkas, nama_berkas
+            with open(os.path.join(os.path.dirname(os.path.abspath(cek_pc.__file__)),
+                                   "version.txt"), "rb") as f:
+                isi_v = f.read()
+            assert buka("/lan/file/version.txt") == isi_v
+            sha = hashlib.sha1(isi_v).hexdigest()
+            entri = [b for b in man["berkas"] if b["nama"] == "version.txt"][0]
+            assert entri["sha1"] == sha and entri["ukuran"] == len(isi_v), entri
+        finally:
+            cek_pc.MONITOR = asli_mon
+            server.shutdown()
+            server.server_close()
+            cek_pc.LAN_STATUS_FILE = asli_status_file
+            cek_pc.LAN["status_anak"] = asli_LAN.get("status_anak", {})
+
+    # ---- 3) status anak tahan restart pusat (termasuk snapshotnya) ----
+    with tempfile.TemporaryDirectory() as tmp:
+        asli_file = cek_pc.LAN_STATUS_FILE
+        try:
+            cek_pc.LAN_STATUS_FILE = os.path.join(tmp, "lan_status.json")
+            cek_pc.LAN["status_anak"] = {
+                "anak-a": {"nama": "ANAK-A", "teks": "CPU 5%",
+                           "status": {"hostname": "ANAK-A", "cpu": {"percent": 5}},
+                           "t": time.time()}}
+            cek_pc.lan_simpan_status()
+            cek_pc.LAN["status_anak"] = {}
+            cek_pc.lan_muat_status()
+            d = cek_pc.LAN["status_anak"]["anak-a"]
+            assert d["nama"] == "ANAK-A" and d["teks"] == "CPU 5%", d
+            assert d["status"]["hostname"] == "ANAK-A", d
+        finally:
+            cek_pc.LAN_STATUS_FILE = asli_file
+            cek_pc.LAN["status_anak"] = asli_LAN.get("status_anak", {})
+
+    # ---- 4) IZIN_FIREWALL_LAN.bat dibuat sendiri bila belum ada ----
+    with tempfile.TemporaryDirectory() as tmp:
+        asli_base = cek_pc.BASE_DIR
+        try:
+            cek_pc.BASE_DIR = tmp
+            cek_pc.tulis_izin_firewall()
+            jalur = os.path.join(tmp, "IZIN_FIREWALL_LAN.bat")
+            assert os.path.isfile(jalur), "berkas .bat firewall belum dibuat"
+            with open(jalur, encoding="utf-8") as f:
+                isi = f.read()
+            assert "8900-8909" in isi and "8901" in isi and "advfirewall" in isi, isi
+            cek_pc.tulis_izin_firewall()          # sudah ada: tidak ditimpa
+            with open(jalur, encoding="utf-8") as f:
+                assert f.read() == isi
+        finally:
+            cek_pc.BASE_DIR = asli_base
+
+    # ---- 5) detak anak cukup sering supaya dashboard pusat segar ----
+    assert cek_pc.LAN_DETAK_JEDA <= 120.0, cek_pc.LAN_DETAK_JEDA
+
+    print("Cek fitur v1.10 (LAN pusat/anak + pemilih PC di dashboard) lulus.")
+
+
 def main():
     assert cek_pc.suhu_dari_lhm(DATA) == HARAPAN, cek_pc.suhu_dari_lhm(DATA)
 
@@ -976,6 +1251,8 @@ def main():
     tes_v1_7_1()
     tes_v1_8()
     tes_v1_9()
+    tes_v1_9_1()
+    tes_v1_10()
     print("Semua cek lulus.")
 
 
