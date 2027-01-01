@@ -1,5 +1,5 @@
 ======================================================================
-  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.11)
+  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.14)
 ======================================================================
 
 APA INI?
@@ -9,6 +9,89 @@ suhu, jaringan, dan aplikasi paling berat) pada sebuah halaman
 web. Halaman itu bisa dibuka lewat Safari di iPhone, baik saat
 iPhone berada di Wi-Fi yang sama dengan PC, maupun dari mana
 saja lewat internet (mode tunnel).
+
+BARU DI VERSI 1.14  (aplikasi terberat LIVE + kartu agen diperbaiki)
+----------------------------------------------------------------------------------
+1. KOTAK "APLIKASI TERBERAT" KINI LIVE DAN PER APLIKASI
+   Dulu kotak ini disusun per proses, jadi chrome.exe bisa muncul
+   5-6 baris dengan angka kecil-kecil dan tampak seperti daftar
+   riwayat yang tidak berubah. Sekarang:
+   - Satu baris per APLIKASI - semua prosesnya dijumlah. Tulisan
+     "chrome (5)" artinya Chrome sedang berjalan 5 proses.
+   - Angka CPU adalah persen dari TOTAL PC, sama seperti Task
+     Manager (dulu bisa lebih dari 100% untuk aplikasi banyak inti).
+   - Di pojok kartu tertulis jam pembaruannya ("langsung 14:03:07")
+     yang berjalan terus setiap 2 detik - terlihat jelas datanya
+     hidup, bukan riwayat. Buka aplikasi apa pun di PC, beberapa
+     detik kemudian ia muncul/naik di daftar ini; ditutup, ia
+     hilang dari daftar.
+
+2. KOTAK RIWAYAT DIBERI LABEL JELAS
+   Kartu rata-rata di bawahnya kini berjudul "Riwayat 24 Jam"
+   (dulu "Analisa 24 Jam") supaya tidak tertukar: kartu pertama =
+   yang sedang berjalan SEKARANG, kartu kedua = ringkasan 24 jam
+   ke belakang. Angka riwayat dan Agen Analisis juga kini persen
+   dari total PC, sama dengan kartu langsung.
+
+3. KARTU "AGEN ANALISIS" DAN "AGEN PERBAIKAN" AKHIRNYA TAMPIL
+   Kedua agen pintar v1.13 ternyata tidak pernah terlihat di
+   dashboard: bagian HTML kartunya tidak pernah dibuat. Sekarang
+   keduanya tampil dan diperbarui otomatis.
+
+4. PEMBARUAN v1.13 YANG MACET DIBEBASKAN
+   Sistem pembaruan v1.13 ternyata tidak pernah bisa menyelesaikan
+   pemasangannya sendiri, sehingga PC yang sudah mengambilnya
+   terjebak mencoba berulang tiap 6 jam. Sekarang program utuh
+   diterbitkan sebagai pasangan seumur - pembaruan dari versi apa
+   pun kembali lancar tanpa pasang ulang manual.
+
+BARU DI VERSI 1.13  (dua agen pintar: perbaikan otomatis & analisis sebab)
+----------------------------------------------------------------------------------
+1. AGEN PERBAIKAN - PC KRITIS DIPERBAIKI SENDIRI
+   Saat komponen PC masuk taraf KRITIS (RAM >= 92%, CPU >= 95%,
+   suhu >= 85 derajat, atau disk nyaris penuh), program kini turun
+   tangan bertahap - selalu cara paling halus dulu:
+     a. RAM kritis  : memori proses terberat DIPANGKAS tanpa menutup
+                      programnya (Windows), lalu prioritasnya
+                      diturunkan; bila tetap kritis +-3 menit,
+                      program penyebabnya ditutup (bila diizinkan).
+     b. CPU/Suhu    : prioritas program sumber beban/panas diturunkan;
+                      bila tetap kritis +-3 menit, ditutup (bila
+                      diizinkan).
+     c. Disk penuh  : file sementara berumur lebih dari 7 hari
+                      dibersihkan (sehari sekali saja).
+   AMAN: proses inti Windows, program pemantau ini, sensor suhu
+   (LibreHardwareMonitor), tunnel cloudflared, dan antivirus
+   TIDAK PERNAH disentuh. Penutupan program dibatasi 8 kali per
+   hari dan jeda 1 jam per nama program. Setiap tindakan tampil
+   di kartu "Agen Perbaikan" dashboard dan dikabarkan ke Telegram.
+2. PENGATURAN AGEN PERBAIKAN - config_perbaikan.txt
+   Berkas ini dibuat otomatis di folder program saat pertama
+   berjalan. Isinya:
+     aktif=on/off         matikan/nyalakan seluruh agen (bawaan: on)
+     tutup_program=on/off larang/izinkan agen MENUTUP program
+                          (bawaan: on; bila off, agen tetap memangkas
+                          memori & menurunkan prioritas tapi tidak
+                          pernah menutup program apa pun)
+     jeda_menit=5         jeda minimal antar tindakan (menit)
+     lindungi=            daftar program tambahan yang tidak boleh
+                          disentuh, pisahkan dengan koma, mis:
+                          lindungi=excel.exe, myapp.exe
+   Perubahan config dibaca ulang sendiri dalam +-1 menit - tidak
+   perlu me-restart program.
+3. AGEN ANALISIS - KENAPA PROGRAM TERBERAT JADI SEBERAT ITU
+   Dari data 24 jam yang terkumpul, agen ini mengambil SATU
+   program terberat CPU dan SATU program terbanyak RAM lalu
+   mendiagnosis sebab keberatannya: bekerja nyaris tanpa henti,
+   beban terjadwal pada jam tertentu (pembaruan/pemindaian/
+   backup), ledakan sesaat lalu tenang, kebocoran memori (RAM
+   naik terus tanpa kembali - menutup-membuka ulang biasanya
+   memulihkan), banyak proses sekaligus (satu per tab), dan
+   berapa persen beban seluruh PC yang disumbangkannya - lengkap
+   dengan saran penanganannya. Hasilnya di kartu "Agen Analisis"
+   dashboard (diperbarui tiap 5 menit), laporan harian Telegram
+   jam 20:00, dan laporan_24jam.txt. Agen mulai mendiagnosis
+   setelah +-2 jam data terkumpul.
 
 BARU DI VERSI 1.11  (fitur LAN pusat/anak dihapus kembali)
 ----------------------------------------------------------------------------------
@@ -442,7 +525,7 @@ ANALISA 24 JAM (v1.3)
 Program mencatat beban CPU dan RAM setiap aplikasi sepanjang waktu,
 lalu merangkum 24 jam terakhir. Hasilnya ada di tiga tempat:
 
-  1. Dashboard         : bagian "Analisa 24 Jam" (diperbarui tiap
+  1. Dashboard         : bagian "Riwayat 24 Jam" (diperbarui tiap
                          1 menit)
   2. laporan_24jam.txt : file di folder program (diperbarui tiap
                          5 menit)
@@ -487,8 +570,9 @@ INFO YANG DITAMPILKAN
                unggah real-time
 - Grafik     : tren CPU dan RAM 24 jam terakhir (bisa diperinci
                60 menit; satu titik 24 jam = rata-rata per menit)
-- Proses     : 10 aplikasi/proses paling berat saat ini
-- Analisa 24 jam: aplikasi paling memberatkan CPU & RAM
+- Proses     : aplikasi terberat yang sedang berjalan SAAT INI,
+               live tiap 2 detik, satu baris per aplikasi (v1.14)
+- Riwayat 24 jam: aplikasi paling memberatkan CPU & RAM
                    sepanjang hari (rata-rata dan puncak)
 
 
@@ -650,8 +734,8 @@ MASALAH UMUM
       jaringannya pada IT, simpan sebagai CA_SERTIFIKAT.pem di
       folder program, lalu jalankan ulang program.
 
-[X] Analisa 24 jam kosong
-    Analisa mulai terisi beberapa menit setelah program berjalan.
+[X] Riwayat 24 jam kosong
+    Riwayat mulai terisi beberapa menit setelah program berjalan.
     Data 24 jam penuh tercapai bila program/PC menyala cukup lama;
     selama itu, ringkasan memakai data yang sudah terkumpul.
 
@@ -679,7 +763,7 @@ dan jalankan STOP bila tidak dipakai.
 UNTUK PENGECEKAN (boleh diabaikan)
 ----------------------------------
     python test_cek_pc.py
-Memeriksa bagian pembacaan suhu, file alamat, pengaturan
+Meriksa bagian pembacaan suhu, file alamat, pengaturan
 Telegram, analisa 24 jam, perbaikan grafik, urutan repo
 pembaruan, pembandingan versi, pemulihan port otomatis,
 pengiriman Telegram di jaringan bersertifikat sendiri (v1.9),

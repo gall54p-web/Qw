@@ -866,7 +866,7 @@ def tes_v1_9():
                 def read(self):
                     return json.dumps({"result": [
                         {"update_id": 7, "message": {"chat": {"id": 194,
-                          "first_name": "Pengguna"}}}]}).encode("utf-8")
+                          "first_name": "Pengguna"}}]}).encode("utf-8")
 
             return R()
 
@@ -1020,7 +1020,7 @@ def tes_v1_11():
     """v1.11: fitur LAN pusat/anak (v1.10) sudah dicabut seluruhnya -
     tidak ada lagi simbol, endpoint, teks dashboard, atau berkas
     yang berbau LAN di kedua berkas program."""
-    assert cek_pc.__version__ == "1.11", cek_pc.__version__
+    assert cek_pc.versi_tuple(cek_pc.__version__) >= (1, 11), cek_pc.__version__
 
     # ---- 1) tidak ada lagi simbol LAN di namespace program ----
     for nama in ("LAN", "LAN_PORT_HTTP", "LAN_PORT_SIAR", "LAN_FILE_PUSAT",
@@ -1065,6 +1065,321 @@ def tes_v1_11():
         cek_pc.ADDR_FILE = asli_addr
 
     print("Cek fitur v1.11 (fitur LAN pusat/anak sudah dicabut) lulus.")
+
+
+def tes_v1_12_2():
+    """v1.12.2: pasangan berkas (cek_pc.py + cek_pc_b.py) selalu seumur.
+
+    Penyebab kartu Kesehatan Komponen hilang diam-diam di sebagian PC
+    walau versi program sudah terbaru: cek_pc_b.py yang terpasang
+    lebih tua (unduhan dari cache CDN yang basi). Kini pembaruan
+    memeriksa pasangan sebelum memasang, dan saat menyala pasangan
+    yang tua diperbaiki sendiri.
+    """
+    assert cek_pc.versi_tuple(cek_pc.__version__) >= (1, 12, 2), cek_pc.__version__
+
+    # ---- 1) penanda usia CEK_PC_B_VERSI terbaca dari isi berkas ----
+    assert cek_pc.versi_b_dari_kode(None) == ""
+    assert cek_pc.versi_b_dari_kode("") == ""
+    assert cek_pc.versi_b_dari_kode('X = 1\n') == ""          # pra-v1.12.2
+    assert cek_pc.versi_b_dari_kode('CEK_PC_B_VERSI = "1.9"\n') == "1.9"
+    assert cek_pc.versi_b_dari_kode("# komentar\nCEK_PC_B_VERSI = '2.0'\n") == "2.0"
+
+    # berkas pasangan di folder ini sendiri harus seumur / lebih baru
+    folder = os.path.dirname(os.path.abspath(cek_pc.__file__))
+    with open(os.path.join(folder, "cek_pc_b.py"), encoding="utf-8") as f:
+        v_b = cek_pc.versi_b_dari_kode(f.read())
+    assert cek_pc.versi_tuple(v_b) >= cek_pc.versi_tuple(cek_pc.__version__), v_b
+
+    # ---- 2) alamat CDN diberi penanda segar hanya saat diminta ----
+    urls = cek_pc.url_file("tes.txt")
+    assert all("segarkan=" not in u for u in urls), urls
+    urls = cek_pc.url_file("tes.txt", segarkan=True)
+    assert all("segarkan=" not in u for u in urls[:2]), urls   # raw tetap polos
+    assert "segarkan=" in urls[2] and "cdn.jsdelivr.net" in urls[2], urls
+
+    kode_a = '__version__ = "9.9"\n'                    # versi baru di repo
+    kode_b_lama = 'X = 1\n'                             # tanpa penanda = tua
+    kode_b_baru = 'CEK_PC_B_VERSI = "9.9"\n'
+
+    # ---- 3) pembaruan MENOLAK pasangan yang tidak seumur ----
+    # (tidak ada yang ditulis - cek_pc.py di folder ini tak tersentuh)
+    panggilan = []
+    asli_ambil = cek_pc.ambil_dari_repo
+    asli_file = cek_pc.__file__
+    asli_base = cek_pc.BASE_DIR
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            cek_pc.__file__ = os.path.join(tmp, "cek_pc.py")
+            cek_pc.BASE_DIR = tmp
+
+            def ambil_basi(nama, timeout=15.0, segarkan=False):
+                panggilan.append((nama, segarkan))
+                return {"cek_pc.py": kode_a,
+                        "cek_pc_b.py": kode_b_lama}.get(nama)
+            cek_pc.ambil_dari_repo = ambil_basi
+            assert cek_pc.terapkan_pembaruan("9.9") is False   # ditolak
+            # dicoba ulang dengan sumber segar sebelum menyerah
+            assert panggilan == [("cek_pc.py", False),
+                                 ("cek_pc_b.py", False),
+                                 ("cek_pc_b.py", True)], panggilan
+            assert not os.path.exists(os.path.join(tmp, "cek_pc.py")), \
+                "tidak boleh ada yang terpasang saat pasangan ditolak"
+
+            # ---- 4) percobaan kedua memberi pasangan segar: dipasang ----
+            panggilan[:] = []
+
+            def ambil_pulih(nama, timeout=15.0, segarkan=False):
+                panggilan.append((nama, segarkan))
+                if nama == "cek_pc.py":
+                    return kode_a
+                return kode_b_baru if segarkan else kode_b_lama
+            cek_pc.ambil_dari_repo = ambil_pulih
+            assert cek_pc.terapkan_pembaruan("9.9") is True    # diterima
+            assert panggilan == [("cek_pc.py", False),
+                                 ("cek_pc_b.py", False),
+                                 ("cek_pc_b.py", True)], panggilan
+            with open(os.path.join(tmp, "cek_pc.py"), encoding="utf-8") as f:
+                assert f.read() == kode_a
+            with open(os.path.join(tmp, "cek_pc_b.py"), encoding="utf-8") as f:
+                assert f.read() == kode_b_baru
+
+            # ---- 5) pemulihan sendiri saat menyala (paksa=True) ----
+            berkas_b = os.path.join(tmp, "sub", "cek_pc_b.py")
+            os.mkdir(os.path.dirname(berkas_b))
+            with open(berkas_b, "w", encoding="utf-8") as f:
+                f.write(kode_b_lama)                     # pasangan tua
+            panggilan[:] = []
+
+            def ambil_sehat(nama, timeout=15.0, segarkan=False):
+                panggilan.append((nama, segarkan))
+                assert segarkan, "pemulihan harus minta salinan segar"
+                return 'CEK_PC_B_VERSI = "%s"\n' % cek_pc.__version__
+            cek_pc.ambil_dari_repo = ambil_sehat
+            assert cek_pc.pastikan_cek_pc_b(berkas_b, paksa=True) is True
+            with open(berkas_b, encoding="utf-8") as f:
+                assert "CEK_PC_B_VERSI" in f.read()
+            with open(berkas_b + ".lama", encoding="utf-8") as f:   # cadangan
+                assert f.read() == kode_b_lama
+
+            # pasangan tanpa paksa: berkas yang ada tak diganggu
+            panggilan[:] = []
+            assert cek_pc.pastikan_cek_pc_b(berkas_b) is True
+            assert panggilan == [], panggilan
+
+            # pemulihan gagal (repo masih basi): berkas lama bertahan
+            cek_pc.ambil_dari_repo = ambil_basi
+            assert cek_pc.pastikan_cek_pc_b(berkas_b, paksa=True) is False
+            with open(berkas_b, encoding="utf-8") as f:
+                assert "CEK_PC_B_VERSI" in f.read()
+    finally:
+        cek_pc.ambil_dari_repo = asli_ambil
+        cek_pc.__file__ = asli_file
+        cek_pc.BASE_DIR = asli_base
+
+    print("Cek fitur v1.12.2 (pasangan berkas selalu seumur) lulus.")
+
+
+
+
+
+def tes_v1_13():
+    """v1.13: Agen Perbaikan + Agen Analisis."""
+    with tempfile.TemporaryDirectory() as tmp:
+        asli = {n: getattr(cek_pc, n) for n in
+                ("PERBAIKAN_FILE", "ANALISA_FILE", "LAPORAN_FILE")}
+        try:
+            cek_pc.PERBAIKAN_FILE = os.path.join(tmp, "config_perbaikan.txt")
+            cek_pc.ANALISA_FILE = os.path.join(tmp, "analisa_proses.json")
+            cek_pc.LAPORAN_FILE = os.path.join(tmp, "laporan_24jam.txt")
+
+            # ---- agen perbaikan: proses yang dilindungi ----
+            for nama in ("svchost.exe", "python.exe", "explorer.exe",
+                         "librehardwaremonitor.exe", "cloudflared.exe",
+                         "msmpeng.exe", ""):
+                assert cek_pc.proses_dilindungi(nama), nama
+            assert cek_pc.proses_dilindungi("aplikasiKU.exe",
+                                            {"aplikasiku.exe"})
+            assert not cek_pc.proses_dilindungi("chrome.exe")
+
+            # ---- config_perbaikan.txt: contoh dibuat & nilai terbaca ----
+            cfg = cek_pc.baca_config_perbaikan()
+            assert os.path.isfile(cek_pc.PERBAIKAN_FILE)
+            assert cfg["aktif"] == "on" and cfg["tutup_program"] == "on"
+            with open(cek_pc.PERBAIKAN_FILE, "w", encoding="utf-8") as f:
+                f.write("aktif=off\ntutup_program=off\njeda_menit=9\n"
+                        "lindungi=excel.exe, myapp.exe\n")
+            cfg = cek_pc.baca_config_perbaikan()
+            assert cfg["aktif"] == "off" and cfg["jeda_menit"] == "9"
+            ekstra = cek_pc._lindungi_ekstra(cfg)
+            assert ekstra == {"excel.exe", "myapp.exe"}, ekstra
+            assert cek_pc.proses_dilindungi("EXCEL.EXE", ekstra)
+
+            # ---- bersihkan file sementara: hanya yang berumur > 7 hari ----
+            folder = os.path.join(tmp, "temp")
+            os.makedirs(folder)
+            tua = os.path.join(folder, "lama.log")
+            baru = os.path.join(folder, "baru.log")
+            for jalur, isi in ((tua, "x" * 5000), (baru, "y" * 3000)):
+                with open(jalur, "w") as f:
+                    f.write(isi)
+            umur = time.time() - 8 * 86400
+            os.utime(tua, (umur, umur))
+            asli_env = {k: os.environ.get(k) for k in ("TEMP", "TMP")}
+            try:
+                os.environ["TEMP"] = folder
+                os.environ.pop("TMP", None)
+                bebaskan, jumlah = cek_pc.bersihkan_temp()
+            finally:
+                for k, v in asli_env.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+            assert jumlah == 1 and bebaskan == 5000, (jumlah, bebaskan)
+            assert not os.path.exists(tua) and os.path.exists(baru)
+
+            # ---- agen analisis: data sintetis 24 jam ----
+            jam_ini = int(time.time() // 3600)
+            data = {"diperbarui": time.time(), "lapor_hari": "", "bucket": {}}
+            # chrome.exe: RAM naik terus 1.0 -> 2.2 GB (pola kebocoran)
+            for i in range(20):
+                b = data["bucket"].setdefault(str(jam_ini - 20 + i), {})
+                mem = int((1.0 + 1.2 * i / 19.0) * 1024 ** 3)
+                b["chrome.exe"] = [8.0 * 30, 25.0, mem * 30, mem, 30]
+            # backup.exe: hanya sibuk 3 jam (pola terjadwal)
+            for ofset in (22, 23, 2):
+                b = data["bucket"].setdefault(str(jam_ini - ofset), {})
+                b["backup.exe"] = [60.0 * 30, 85.0, 300 * 1024 * 1024 * 30,
+                                   300 * 1024 * 1024, 30]
+            k = cek_pc.analisa_kenapa(data, time.time(),
+                                      total_ram=8 * 1024 ** 3)
+            assert k["cpu"] and k["ram"], k
+            assert k["ram"]["name"] == "chrome.exe"
+            assert k["cpu"]["name"] == "backup.exe"
+            gab_ram = " ".join(k["ram"]["kenapa"])
+            assert "kebocoran memori" in gab_ram, gab_ram
+            gab_cpu = " ".join(k["cpu"]["kenapa"])
+            assert "terkonsentrasi" in gab_cpu or "terjadwal" in gab_cpu, gab_cpu
+            teks = cek_pc.analisa_kenapa_teks(k)
+            assert "chrome.exe" in teks and "backup.exe" in teks, teks
+
+            # data belum cukup -> catatan, bukan error
+            k2 = cek_pc.analisa_kenapa({"bucket": {}}, time.time())
+            assert k2["cpu"] is None and "mengumpulkan" in k2["catatan"], k2
+
+            # ---- status agen di Monitor mengikuti config ----
+            mon = cek_pc.Monitor()
+            mon._pb_status_semua({"aktif": "off", "tutup_program": "off"})
+            assert mon.perbaikan["aktif"] is False
+            assert mon.perbaikan["status"] == "nonaktif"
+            mon._pb_status_semua({"aktif": "on", "tutup_program": "on"})
+            assert mon.perbaikan["aktif"] is True
+            assert mon.perbaikan["status"] == "siaga"
+        finally:
+            for n, v in asli.items():
+                setattr(cek_pc, n, v)
+
+def tes_v1_14():
+    """v1.14: kartu "Aplikasi Terberat" menampilkan aplikasi yang sedang
+    berjalan secara LANGSUNG, satu baris per APLIKASI (dulu per proses -
+    chrome.exe muncul berulang dengan angka kecil sehingga tampak
+    seperti riwayat yang tidak berubah). Sekalian: kartu Agen
+    (v1.13.0) yang tidak pernah tampil kini punya HTML-nya, dan
+    pasangan berkas kembali seumur (pembaruan v1.13.0 yang macet
+    dibebaskan)."""
+    assert cek_pc.versi_tuple(cek_pc.__version__) >= (1, 14), cek_pc.__version__
+
+    MB = 1048576
+
+    class ProsesPalsu:
+        def __init__(self, pid, nama, cpu, mem):
+            self.pid, self.cpu_v, self.mem_v = pid, cpu, mem
+            self.info = {"pid": pid, "name": nama}
+
+        def cpu_percent(self, interval=None):
+            return self.cpu_v
+
+        def memory_info(self):
+            class M:
+                rss = self.mem_v
+            return M()
+
+    daftar = [
+        ProsesPalsu(4, "chrome.exe", 30.0, 100 * MB),
+        ProsesPalsu(5, "chrome.exe", 20.0, 200 * MB),
+        ProsesPalsu(6, "Chrome.EXE", 10.0, 50 * MB),    # kapital beda = 1 app
+        ProsesPalsu(7, "svchost.exe", 5.0, 30 * MB),
+        ProsesPalsu(8, "System Idle Process", 90.0, 0),  # bukan beban nyata
+        ProsesPalsu(9, "explorer.exe", 1.5, 80 * MB),
+        ProsesPalsu(0, "System", 2.0, 1),                # pid 0 dilewati
+    ]
+    for i in range(12):                                  # >10 aplikasi
+        daftar.append(ProsesPalsu(100 + i, "app%d.exe" % i, 0.2, MB))
+
+    # Monitor tanpa __init__ (cukup atribut yang dipakai read_processes)
+    mon = cek_pc.Monitor.__new__(cek_pc.Monitor)
+    mon._ncpu = 4
+    mon._agregat_proses = {}
+    asli_iter = cek_pc.psutil.process_iter
+    cek_pc.psutil.process_iter = lambda attrs=None, ad_value=None: iter(daftar)
+    try:
+        hasil = mon.read_processes()
+    finally:
+        cek_pc.psutil.process_iter = asli_iter
+
+    # chrome: 3 proses -> SATU baris, (30+20+10)/4 inti = 15.0% total PC
+    assert hasil[0]["name"] == "chrome", hasil
+    assert hasil[0]["n"] == 3 and hasil[0]["cpu"] == 15.0, hasil
+    assert hasil[0]["mem"] == 350 * MB, hasil
+    assert hasil[1]["name"] == "svchost" and hasil[1]["cpu"] == 1.2, hasil
+    nama_baris = [r["name"] for r in hasil]
+    assert "System Idle Process" not in nama_baris, nama_baris
+    assert len(hasil) == 10, len(hasil)               # maksimal 10 aplikasi
+    # daftar hidup: yang CPU-nya paling tinggi sekarang selalu di atas
+    assert nama_baris[:3] == ["chrome", "svchost", "explorer"], nama_baris
+
+    # agregat analisa 24 jam tetap per nama proses utuh (dengan .exe),
+    # tanpa System Idle - data lama & Agen Analisis tidak terganggu
+    ag = mon._agregat_proses
+    assert ag["chrome.exe"]["cpu"] == 60.0 and ag["chrome.exe"]["mem"] == 350 * MB, ag
+    assert "system idle process" not in ag, ag
+    assert ag["app0.exe"]["cpu"] == 0.2, ag
+
+    # ---- kartu dashboard: judul baru + jam pembaruan + (jumlah proses)
+    #      + kartu Agen yang dulu hilang kini ada ----
+    p = cek_pc.PAGE_HTML
+    assert "Aplikasi Terberat" in p, "judul kartu berganti"
+    assert 'id="pl-sub"' in p, "jam pembaruan tampil"
+    assert "Riwayat 24 Jam" in p, "kartu rata-rata diberi label riwayat"
+    assert "'langsung '+jamSkrg()" in p               # jam pembaruan per 2 dtk
+    assert "(p.n>1?' ('+p.n+')':'')" in p             # jumlah proses tertulis
+    assert "renderAgen(d);" in p                      # agen analisis digambar
+    assert "var nc=d.ncpu||1" in p and "(r.avg/nc)" in p  # riwayat: % total PC
+    for elemen in ('id="agcpu"', 'id="agram"', 'id="ag-sub"',
+                   'id="ag-cpu-judul"', 'id="ag-ram-judul"',
+                   'id="card-agen1"', 'id="pb-badge"', 'id="pb-ringkas"',
+                   'id="pb-terakhir"', 'id="pb-jumlah"', 'id="pb-ditutup"',
+                   'id="pb-mode"'):
+        assert elemen in p, "kartu Agen kurang " + elemen
+
+    # ---- pasangan berkas seumur (pembaruan v1.13.0 yang macet bebas) ----
+    folder = os.path.dirname(os.path.abspath(cek_pc.__file__))
+    with open(os.path.join(folder, "cek_pc_b.py"), encoding="utf-8") as f:
+        v_b = cek_pc.versi_b_dari_kode(f.read())
+    assert cek_pc.versi_tuple(v_b) >= cek_pc.versi_tuple(cek_pc.__version__), v_b
+    assert "_STUB_V1130" not in cek_pc.PAGE_HTML and "_BOOTSTRAP" not in cek_pc.PAGE_HTML
+
+    # ---- _ncpu terisi di Monitor sungguhan & _tick tetap jalan ----
+    m = cek_pc.Monitor()
+    assert isinstance(m._ncpu, int) and m._ncpu >= 1, m._ncpu
+    m._tick()
+    proses = m.state["processes"]
+    assert isinstance(proses, list) and len(proses) <= 10, proses
+    if proses:                                        # PC uji punya proses
+        assert set(proses[0]) == {"name", "cpu", "mem", "n"}, proses[0]
+
+    print("Cek fitur v1.14 (aplikasi terberat live + kartu agen) lulus.")
 
 
 def main():
@@ -1163,6 +1478,9 @@ def main():
     tes_v1_9()
     tes_v1_9_1()
     tes_v1_11()
+    tes_v1_12_2()
+    tes_v1_13()
+    tes_v1_14()
     print("Semua cek lulus.")
 
 

@@ -5,6 +5,54 @@ jaringan, proses terberat) langsung dari browser HP/iPhone -
 lewat Wi-Fi lokal maupun dari mana saja lewat internet
 (tunnel Cloudflare gratis).
 
+v1.14 - perbaikan "daftar aplikasi terberat di dashboard": kotak
+"Aplikasi Terberat" kini menampilkan aplikasi yang sedang berjalan
+secara LANGSUNG (live, diperbarui tiap 2 detik) dan satu baris per
+APLIKASI - dulu per proses, jadi chrome.exe bisa muncul 5-6 baris
+dengan angka kecil-kecil dan tampak seperti riwayat yang tidak
+berubah. Semua proses bernama sama kini dijumlah ("chrome (5)"
+artinya 5 proses), angka CPU menjadi persen dari total PC (sama
+seperti Task Manager), dan jam pembaruan tertulis di pojok kartu
+supaya jelas datanya hidup. Kartu rata-rata di bawahnya diberi
+judul "Riwayat 24 Jam" supaya tidak tertukar dengan yang live;
+angkanya juga kini persen dari total PC. Sekalian diperbaiki:
+kartu "Agen Analisis" dan "Agen Perbaikan" (v1.13) yang ternyata
+tidak pernah tampil karena HTML-nya tidak pernah dibuat kini muncul
+dan diperbarui otomatis, serta pembaruan v1.13 yang macet (tidak
+pernah bisa menyelesaikan pemasangannya sendiri, PC terjebak
+mencoba berulang tiap 6 jam) dibebaskan - program utuh kembali
+diterbitkan sebagai pasangan seumur.
+
+v1.13 - dua agen pintar: (1) AGEN PERBAIKAN - saat PC kritis
+(RAM >= 92%, CPU >= 95%, suhu >= 85 derajat, disk nyaris penuh)
+program memperbaiki sendiri secara bertahap dan aman: memangkas
+memori proses terberat TANPA menutupnya, menurunkan prioritas
+program penyebab beban, membersihkan file sementara berumur > 7
+hari, dan sebagai pilihan terakhir menutup program penyebabnya -
+hanya setelah kritis bertahan +-3 menit, hanya program pengguna
+(proses sistem Windows, program pemantau, sensor suhu, tunnel,
+antivirus tidak pernah disentuh; ada batas 8 penutupan/hari dan
+jeda 1 jam per program). Setiap tindakan tampil di kartu "Agen
+Perbaikan" dashboard dan dikabarkan ke Telegram. Pengaturan:
+config_perbaikan.txt (aktif=off mematikan agen; tutup_program=off
+melarang penutupan program). (2) AGEN ANALISIS - dari data 24 jam,
+satu program terberat CPU dan satu terbanyak RAM dianalisa
+sebabnya: bekerja tanpa henti, beban terjadwal jam tertentu,
+ledakan sesaat, kebocoran memori (RAM naik terus tanpa kembali),
+banyak proses sekaligus, dan sumbangannya terhadap beban PC -
+lengkap dengan saran penanganan. Tampil di kartu "Agen Analisis"
+dashboard, laporan harian Telegram jam 20:00, dan
+laporan_24jam.txt.
+
+v1.12.2 - kartu "Kesehatan Komponen" tidak pernah hilang lagi: penyebab
+fitur kesehatan tidak muncul di sebagian PC (padahal versi sudah
+terbaru) ditemukan - pasangan berkas program tidak seumur (cek_pc.py
+baru tapi cek_pc_b.py yang menggambar dashboard masih lama, akibat
+unduhan dari cache CDN yang basi). Pembaruan kini memeriksa pasangan
+berkas seumur sebelum memasang (tidak pernah terpasang setengah),
+pasangan yang salah diperbaiki sendiri saat program menyala, dan
+halaman dashboard memuat ulang dirinya begitu program diperbarui.
+
 v1.12 - kartu "Kesehatan Komponen" di dashboard: satu kesimpulan
 SEHAT / WASPADA / KRITIS untuk seluruh komponen PC (CPU, RAM,
 kapasitas penyimpanan, kesehatan disk fisik/SMART, suhu, GPU,
@@ -63,7 +111,8 @@ Fitur utama:
   suhu, GPU, baterai, jaringan/internet, lama menyala - dengan
   status SEHAT/WASPADA/KRITIS per komponen, diperiksa ulang tiap
   1 menit, dan siaga Telegram bila ada komponen yang kritis
-- 10 proses paling berat
+- Aplikasi terberat yang sedang berjalan, live tiap 2 detik, satu
+  baris per aplikasi (v1.14), plus rekap "Riwayat 24 Jam"
 - PIN opsional untuk mengamankan dashboard
 - Alamat PC otomatis dikirim ke bot Telegram setiap dinyalakan
   dan setiap alamat berubah (atur di config_telegram.txt);
@@ -103,6 +152,11 @@ Fitur utama:
   menyalakan sensor tidak berhenti di 3 kali (tiap ±1 jam)
 - Analisa 24 jam: aplikasi apa yang paling memberatkan CPU & RAM
   (dashboard, laporan_24jam.txt, ringkasan harian ke Telegram)
+- Agen Perbaikan (v1.13): PC kritis diperbaiki sendiri -
+  pangkas memori, turunkan prioritas, bersihkan file
+  sementara, tutup program penyebab (bila diizinkan).
+- Agen Analisis (v1.13): program terberat CPU & RAM 24 jam
+  dianalisa sebab keberatannya beserta saran penanganan.
 
 ## Cara pakai (Windows)
 1. Ekstrak semua file ke satu folder, misal C:\CekPC\
