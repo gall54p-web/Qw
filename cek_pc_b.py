@@ -212,7 +212,7 @@ def show_url(url, judul):
         log("  Kode QR juga tersimpan: " + QR_FILE)
         log("  Scan kode QR di atas dengan kamera iPhone untuk membuka.")
     except ImportError:
-        log("  (opsional: python -m pip install qrcode  -> tampil kode QR)")
+        log("  (opsional: python -m pip install qrcode  ->  tampil kode QR)")
     except Exception:
         pass
     log("=" * 60)
@@ -783,7 +783,17 @@ class Handler(BaseHTTPRequestHandler):
             if not self._ok():
                 self._send(401, '{"error":"masukkan PIN"}', "application/json; charset=utf-8")
             elif MONITOR:
-                self._send(200, json.dumps(MONITOR.kesehatan),
+                # v1.12.2: getattr - bila berkas pasangannya tidak seumur
+                # (cek_pc.py di folder ini lebih tua dari v1.12), MONITOR
+                # belum punya data kesehatan; kirim struktur kosong yang
+                # menjelaskan alasannya, bukan gagal diam-diam.
+                kh = getattr(MONITOR, "kesehatan", None)
+                if kh is None:
+                    kh = {"ts": 0.0, "status": "na", "ringkas": "",
+                          "komponen": [],
+                          "catatan": "pasangan berkas program belum seumur - "
+                                     "jalankan python cek_pc.py --update"}
+                self._send(200, json.dumps(kh),
                            "application/json; charset=utf-8")
             else:
                 self._send(503, '{"error":"belum siap"}', "application/json; charset=utf-8")
