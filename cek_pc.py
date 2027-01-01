@@ -4,18 +4,16 @@
 CEK KONDISI PC - v1.12.2 (pemasang sementara)
 ================================================
 Dipasang oleh pembaruan otomatis dari v1.12.1. Tugasnya satu kali
-saja: mengunduh data patch + cek_pc.py v1.12.1 dari GitHub, menerapkan
-perbaikan v1.12.2 (pasangan berkas selalu seumur), lalu mengganti
-sendiri dengan hasilnya dan menjalankan ulang program.
+saja: mengunduh berkas patch + cek_pc.py v1.12.1 dari GitHub,
+merangkai program lengkap v1.12.2, lalu mengganti dirinya sendiri
+dengan hasilnya dan menjalankan ulang program.
 """
-import base64
-import json
+import ast
 import os
 import subprocess
 import sys
 import time
 import urllib.request
-import zlib
 
 __version__ = "1.12.2"
 _BOOTSTRAP_V1122 = True
@@ -24,10 +22,12 @@ IS_WINDOWS = os.name == "nt"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_OWNER = "gall54p-web"
 
-_URL = [
-    "https://raw.githubusercontent.com/%s/Qw/main/cek_pc_patch.txt",
-    "https://raw.githubusercontent.com/%s/CPU/main/cek_pc_patch.txt",
-    "https://cdn.jsdelivr.net/gh/%s/CPU@main/cek_pc_patch.txt",
+# Sumber berkas patch (format Python, tahan terhadap korupsi transfer
+# dibanding base64 murni). berkas berisi kamus GANTI dengan pasangan
+# (teks_lama, teks_baru) untuk tiap berkas program.
+_URL_PATCH = [
+    "https://raw.githubusercontent.com/%s/Qw/main/terapkan_v1122.py",
+    "https://raw.githubusercontent.com/%s/CPU/main/terapkan_v1122.py",
 ]
 _URL_V1121 = [
     "https://raw.githubusercontent.com/%s/Qw/9c5e1d0/cek_pc.py",
@@ -45,9 +45,29 @@ def _unduh(daftar_pola, timeout=45.0):
             buka = urllib.request.build_opener(
                 urllib.request.ProxyHandler({})).open
             with buka(req, timeout=timeout) as r:
-                return r.read().decode("utf-8").strip()
+                return r.read().decode("utf-8")
         except Exception:
             continue
+    return None
+
+
+def _ekstrak_patch(kode_sumber):
+    """Ambil daftar pasangan patch cek_pc.py dari berkas terapkan_v1122.
+
+    Dipakai ast.literal_eval (bukan exec) supaya hanya data yang
+    dibaca - tidak ada kode yang dijalankan dari berkas unduhan.
+    """
+    try:
+        pohon = ast.parse(kode_sumber)
+        for simpul in ast.walk(pohon):
+            if (isinstance(simpul, ast.Assign)
+                    and getattr(simpul.targets[0], "id", "") == "GANTI"):
+                data = ast.literal_eval(simpul.value)
+                hasil = data.get("cek_pc.py")
+                if hasil and len(hasil) >= 2:
+                    return hasil
+    except (SyntaxError, ValueError, KeyError, TypeError):
+        pass
     return None
 
 
@@ -55,21 +75,19 @@ def _pasang():
     """Unduh patch + v1.12.1, rangkai v1.12.2 lengkap, tulis, ulang."""
     print("[i] Menyelesaikan pembaruan v1.12.2 ...")
 
+    # 1) Unduh berkas patch
     print("[i] Mengunduh data pembaruan...")
-    b64 = _unduh(_URL)
-    if not b64:
-        print("[X] Data pembaruan belum terunduh (internet mati?).")
+    sumber = _unduh(_URL_PATCH)
+    if not sumber or "GANTI" not in sumber:
+        print("[X] Berkas pembaruan belum terunduh (internet mati?).")
         return False
-    try:
-        pasangan = json.loads(
-            zlib.decompress(base64.b64decode(b64)).decode("utf-8"))
-    except Exception:
+    pasangan = _ekstrak_patch(sumber)
+    if not pasangan:
         print("[X] Data pembaruan rusak saat diunduh - mencoba lagi nanti.")
         return False
-    if not pasangan:
-        print("[X] Data pembaruan kosong.")
-        return False
+    print("[i] Terbaca %d perbaikan untuk dipasang." % len(pasangan))
 
+    # 2) Sumber cek_pc.py v1.12.1: cadangan .lama di folder ini
     skrip = os.path.join(BASE_DIR, "cek_pc.py")
     kode = None
     lama = skrip + ".lama"
@@ -83,6 +101,7 @@ def _pasang():
         except (OSError, UnicodeDecodeError):
             pass
 
+    # 3) Cadangan: unduh v1.12.1 dari riwayat commit GitHub
     if kode is None:
         print("[i] Cadangan .lama tidak ada - mengunduh v1.12.1...")
         kode = _unduh(_URL_V1121, timeout=60.0)
@@ -91,6 +110,7 @@ def _pasang():
         print("    unduhan gagal). Periksa internet lalu jalankan lagi.")
         return False
 
+    # 4) Terapkan patch v1.12.2 (pasangan berkas selalu seumur)
     for teks_lama, teks_baru in pasangan:
         if kode.count(teks_lama) != 1:
             print("[X] Berkas v1.12.1 tidak cocok dengan patch")
@@ -98,6 +118,7 @@ def _pasang():
             return False
         kode = kode.replace(teks_lama, teks_baru)
 
+    # 5) Periksa hasil: harus valid dan ber-versi 1.12.2
     try:
         compile(kode, "cek_pc.py", "exec")
     except SyntaxError as e:
@@ -107,6 +128,7 @@ def _pasang():
         print("[X] Hasil patch bukan v1.12.2 - dibatalkan.")
         return False
 
+    # 6) Tulis (aman: .baru dulu lalu ganti nama)
     try:
         with open(skrip + ".baru", "w", encoding="utf-8", newline="") as f:
             f.write(kode)
