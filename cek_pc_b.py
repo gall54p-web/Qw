@@ -278,6 +278,11 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
 .chip{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:9px 13px;min-width:88px}
 .chip b{display:block;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
 .chip span{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px}
+.chip.ok b{color:var(--green)}
+.chip.warn{border-color:rgba(255,180,84,.55)}
+.chip.warn b{color:var(--amber)}
+.chip.crit{border-color:rgba(255,93,93,.55)}
+.chip.crit b{color:var(--red)}
 .hint{font-size:11.5px;color:var(--dim);line-height:1.55}
 .kv{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:7px 0;
   border-bottom:1px dashed rgba(30,42,56,.75)}
@@ -384,7 +389,7 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
 </section>
 
 <section class="card">
-  <div class="sec"><h2>Suhu</h2></div>
+  <div class="sec"><h2>Suhu</h2><span class="note">hijau &lt;70&deg;C - oranye 70-85&deg;C - merah &gt;85&deg;C</span></div>
   <div class="chips" id="temps"></div>
 </section>
 
@@ -418,7 +423,7 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
   <div class="plist" id="anram"></div>
 </section>
 
-<p class="foot">Diperbarui otomatis tiap 2 detik</p>
+<p class="foot" id="versi">Diperbarui otomatis tiap 2 detik</p>
 
 <script>
 var $=function(id){return document.getElementById(id)};
@@ -455,7 +460,8 @@ function render(s){
     +Math.round(r.swap_percent||0)+'%';
   if(s.temps&&s.temps.length){
     hs='';for(i=0;i<s.temps.length;i++){var t=s.temps[i];
-      hs+='<div class="chip"><b>'+t.value.toFixed(0)+'&deg;C</b><span>'+esc(t.label)+'</span></div>';}
+      var lv=t.value>=85?'crit':(t.value>=70?'warn':'ok');   // v1.12.1: warna suhu
+      hs+='<div class="chip '+lv+'"><b>'+t.value.toFixed(0)+'&deg;C</b><span>'+esc(t.label)+'</span></div>';}
     $('temps').innerHTML=hs;
   }else{
     $('temps').innerHTML='<p class="hint">'+esc(s.temps_note||'Suhu tidak tersedia.')+'</p>';
@@ -478,6 +484,8 @@ function render(s){
   document.title='CPU '+Math.round(c)+'% - RAM '+Math.round(r.percent)+'%';
   $('lc').textContent=Math.round(c)+'%';
   $('lr').textContent=Math.round(r.percent)+'%';
+  var fv=$('versi');    // v1.12.1: versi program di kaki halaman
+  if(fv&&s.versi)fv.textContent='Diperbarui otomatis tiap 2 detik - v'+s.versi;
 }
 
 var H={t:[],cpu:[],ram:[],t24:[],cpu24:[],ram24:[]};
