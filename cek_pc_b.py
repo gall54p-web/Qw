@@ -5,6 +5,11 @@
 # yang sama, jadi keduanya selalu diperbarui BERSAMA. Isinya: tunnel
 # Cloudflare, dashboard web, pengelolaan proses, dan main().
 
+# v1.12.2: penanda usia berkas ini - cek_pc.py membandingkannya dengan
+# versinya sendiri; bila tidak sama (pasangan berkas tidak seumur),
+# pasangan yang benar diunduh lagi otomatis.
+CEK_PC_B_VERSI = "1.12.2"
+
 # ==================================================================
 #  TUNNEL CLOUDFLARE (akses dari internet)
 # ==================================================================
@@ -103,7 +108,7 @@ def segarkan_cloudflared():
         log("[!] Gagal menyegarkan cloudflared (%s); lanjut versi lama." % e)
         try:
             os.remove(sementara)
-        except OSError:
+        except Exception:
             pass
 
 
@@ -423,9 +428,10 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
   <div class="plist" id="anram"></div>
 </section>
 
-<p class="foot" id="versi">Diperbarui otomatis tiap 2 detik</p>
+<p class="foot" id="versi">Diperbarui otomatis tiap 2 detik - v%%VERSI%%</p>
 
 <script>
+var VERSI_HALAMAN='%%VERSI%%';   // v1.12.2: versi program saat halaman ini dibuat
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
@@ -503,8 +509,20 @@ function setRange(m){MODE=m;try{localStorage.setItem('cekpc_rg',m)}catch(e){}
   if(b)b.className=MODE==='60'?'on':'';})();
 function j(u){return fetch(u,{cache:'no-store'}).then(function(r){
   if(!r.ok)throw 0;return r.json();});}
+// v1.12.2: bila program di PC sudah versi baru sedangkan halaman ini
+// masih tua (mis. tab dashboard lama yang tidak pernah ditutup),
+// halaman dimuat ulang SENDIRI - sekali per versi, tidak berulang.
+var MUAT_KE='';
+try{MUAT_KE=sessionStorage.getItem('cekpc_muatulang')||''}catch(e){}
 function tick(){j('/api/stats').then(function(d){
   render(d);$('offline').classList.add('hidden');
+  if(d.versi&&d.versi!==VERSI_HALAMAN&&MUAT_KE!==d.versi){
+    MUAT_KE=d.versi;
+    try{sessionStorage.setItem('cekpc_muatulang',d.versi)}catch(e){}
+    $('livetxt').textContent='MUAT ULANG';
+    $('sub').textContent='Memuat ulang halaman - program diperbarui ke v'+d.versi+'...';
+    setTimeout(function(){location.reload()},1500);
+  }
 }).catch(function(){$('offline').classList.remove('hidden');});}
 function tickH(){j('/api/history').then(function(d){H=d;draw();}).catch(function(){});}
 
@@ -635,6 +653,11 @@ tick();tickH();tickA();tickS();
 </body>
 </html>
 """
+
+# v1.12.2: sematkan versi program ke halaman (mengganti penanda
+# %%VERSI%% di atas) supaya halaman tahu usianya sendiri dan bisa
+# memuat ulang sendiri bila program di PC sudah lebih baru.
+PAGE_HTML = PAGE_HTML.replace("%%VERSI%%", __version__)
 
 LOGIN_HTML = """<!DOCTYPE html>
 <html lang="id">
@@ -1147,7 +1170,7 @@ def main():
         % (REPO_OWNER, REPO_NAME, REPO_CADANGAN))
     if not GH["token"]:
         log("               repo utama privat: token belum diisi di")
-        log("               config_github.txt (caranya: PANDUAN.txt)")
+        log("               config_github.txt (carinya: PANDUAN.txt)")
     log("  Analisa    : beban per aplikasi, 24 jam terakhir")
     log("  Kesehatan  : seluruh komponen diperiksa tiap 1 menit (v1.12)")
     log("=" * 60)
