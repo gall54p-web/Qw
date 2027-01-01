@@ -21,6 +21,21 @@ CARA PAKAI
   Periksa hubungan ke repo       : python cek_pc.py --cek-github
   Tes kirim pesan Telegram       : python cek_pc.py --telegram-test
 
+BARU DI VERSI 1.12.1 (suhu berwarna merah-hijau - ringkas tapi detail)
+----------------------------------------------------------------------
+  - KOTAK SUHU DI DASHBOARD KINI BERWARNA. Tampilan tetap ringkas
+  (nama sensor + angka) tapi angkanya diberi warna: HIJAU = normal
+  (di bawah 70 derajat), ORANYE = mulai panas (70-85), MERAH =
+  kepanasan (di atas 85) - sekali lirik langsung ketahuan sensor
+  mana yang perlu diperhatikan.
+  - SUHU DI TELEGRAM JUGA BERWARNA. Laporan harian 24 jam kini membawa
+  deretan suhu tiap sensor lengkap dengan penanda warnanya, dan siaga
+  kesehatan kritis ikut menandai suhu yang kepanasan.
+  - VERSI PROGRAM KELIHATAN DI DASHBOARD. Bagian bawah halaman kini
+  menuliskan versi yang sedang berjalan, jadi mudah memastikan HP
+  membuka halaman versi terbaru (bila tertulis versi lama, cukup muat
+  ulang halamannya).
+
 BARU DI VERSI 1.12 (kesehatan seluruh komponen PC - untuk PC 24 jam)
 ----------------------------------------------------------------------
   - KARTU "KESEHATAN KOMPONEN" DI DASHBOARD. PC yang menyala 24 jam
@@ -47,7 +62,7 @@ BARU DI VERSI 1.11.1 (pesan jelas saat instalasi Python di PC rusak)
   - TRACEBACK MENTAH "DLL load failed while importing select" TIDAK LAGI
   MUNCUL SAAT PROGRAM DINYALAKAN. Pesan itu sebenarnya tanda
   instalasi Python di PC itu yang rusak (misalnya berkas dua versi
-  Python tercampur di satu folder, atau Python 32-bit terpasang di
+  Python tercampur di satu folder, atau Python 32-bit dipasang di
   Windows 64-bit), bukan kesalahan program Cek PC - dan program
   tidak bisa memperbaikinya sendiri. Sekarang bila itu terjadi,
   program berhenti dengan pesan yang menjelaskan apa yang terjadi
@@ -259,7 +274,7 @@ except ImportError as _e:
     print("    Ini bukan kesalahan program Cek PC. Tanda seperti ini")
     print("    berarti instalasi Python di PC ini rusak - biasanya")
     print("    berkas dua versi Python tercampur di satu folder, atau")
-    print("    Python 32-bit terpasang di Windows 64-bit. Program tidak")
+    print("    Python 32-bit dipasang di Windows 64-bit. Program tidak")
     print("    bisa berjalan sampai instalasi Python diperbaiki.")
     print("")
     print("    Cara memperbaiki:")
@@ -284,7 +299,7 @@ except ImportError:
     print("    python -m pip install psutil")
     sys.exit(1)
 
-__version__ = "1.12.0"
+__version__ = "1.12.1"
 IS_WINDOWS = platform.system() == "Windows"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TUNNEL_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
@@ -839,7 +854,10 @@ def telegram_siaga_kesehatan():
             return
         baris = ["[CekPC] KESEHATAN PC: KRITIS"]
         for k in kritis[:6]:
-            baris.append("  - %s: %s (%s)" % (k["nama"], k["teks"],
+            teks_k = k["teks"]
+            if k["nama"] == "Suhu":   # v1.12.1: suhu diberi tanda merah
+                teks_k = SUHU_EMOJI["crit"] + " " + teks_k
+            baris.append("  - %s: %s (%s)" % (k["nama"], teks_k,
                                               k["catatan"] or "-"))
         baris.append("Segera periksa PC ini.")
         if kirim_telegram("\n".join(baris)):
@@ -1720,6 +1738,47 @@ def analisa_teks(ringkas, hostname):
 # dashboard tetap segar tiap 2 detik seperti biasa.
 
 
+# v1.12.1: ambang warna suhu untuk tampilan - hijau (normal) di bawah
+# 70 derajat, oranye (mulai panas) 70-85, merah (kepanasan) di atas 85.
+SUHU_NORMAL = 70.0
+SUHU_PANAS = 85.0
+SUHU_EMOJI = {"ok": "\U0001F7E2",     # bulatan hijau
+              "warn": "\U0001F7E0",   # bulatan oranye
+              "crit": "\U0001F534",   # bulatan merah
+              "na": "\u26aa"}         # bulatan putih
+
+
+def suhu_level(v):
+    """Level warna suhu (v1.12.1): ok hijau / warn oranye / crit merah."""
+    if v is None:
+        return "na"
+    if v >= SUHU_PANAS:
+        return "crit"
+    if v >= SUHU_NORMAL:
+        return "warn"
+    return "ok"
+
+
+def suhu_baris(temps, maks=4):
+    """Deretan suhu ringkas + berwarna untuk Telegram (v1.12.1).
+
+    Tiap sensor ditulis "penanda-warna nama suhu", dipisah koma -
+    sesingkat mungkin tapi tetap detail: sekali baca langsung ketahuan
+    sensor mana yang panas. Kosong bila belum ada sensor terbaca.
+    """
+    if not temps:
+        return ""
+    potongan = []
+    for t in temps[:maks]:
+        v = t.get("value")
+        if v is None:
+            continue
+        potongan.append("%s %s %.0f\u00b0C"
+                        % (SUHU_EMOJI[suhu_level(v)],
+                           (t.get("label") or "suhu")[:16], v))
+    return ", ".join(potongan)
+
+
 def kesehatan_kosong():
     """Struktur kesehatan sebelum data pertama terkumpul."""
     return {"ts": 0.0, "status": "na", "ringkas": "",
@@ -1888,7 +1947,7 @@ def susun_kesehatan(st):
     if temps:
         panas = max(temps, key=lambda t: t.get("value") or 0)
         v = panas.get("value")
-        tambah("Suhu", _ambang(v, 70, 85),
+        tambah("Suhu", _ambang(v, SUHU_NORMAL, SUHU_PANAS),
                "-" if v is None else "%.0f\u00b0C" % v,
                "terpanas: %s" % (panas.get("label") or "-"))
     else:
@@ -2158,7 +2217,7 @@ class Monitor(threading.Thread):
             # - memang harus diklik YES supaya sensor boleh dibaca).
             # v1.7.1: bila file sensor belum terunduh (penyebab paling
             # sering: internet PC belum siap saat program menyala),
-            # unduhannya dicoba lagi tiap +-2,5 menit TANPA batas dan
+            # unduhan dicoba lagi tiap +-2,5 menit TANPA batas dan
             # tanpa jendela izin; begitu file jadi, jadwal menyalakan
             # sensor dimulai dari baru.
             if IS_WINDOWS and not self._temps:
@@ -2303,6 +2362,7 @@ class Monitor(threading.Thread):
 
         self.state = {
             "ts": now,
+            "versi": __version__,     # v1.12.1: tampil di kaki dashboard
             "hostname": self.hostname,
             "os": self.os_name,
             "cpu_name": self.cpu_name,
@@ -2429,6 +2489,10 @@ class Monitor(threading.Thread):
                 {"ok": "SEHAT", "warn": "WASPADA", "crit": "KRITIS",
                  "na": "-"}.get(kh.get("status"), "-"),
                 kh.get("ringkas") or "-")
+        # v1.12.1: suhu tiap sensor + penanda warnanya (hijau/oranye/merah)
+        baris_suhu = suhu_baris(self.snapshot().get("temps"))
+        if baris_suhu:
+            teks += "\nSuhu         : " + baris_suhu
         if kirim_telegram(teks):
             self.analisa["lapor_hari"] = hari
             self.simpan_analisa()
