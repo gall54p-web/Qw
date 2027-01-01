@@ -102,217 +102,217 @@ BARU DI VERSI 1.12.2 (kartu Kesehatan Komponen tidak pernah hilang lagi)
 BARU DI VERSI 1.12.1 (suhu berwarna merah-hijau - ringkas tapi detail)
 ----------------------------------------------------------------------
   - KOTAK SUHU DI DASHBOARD KINI BERWARNA. Tampilan tetap ringkas
-    (nama sensor + angka) tapi angkanya diberi warna: HIJAU = normal
-    (di bawah 70 derajat), ORANYE = mulai panas (70-85), MERAH =
-    kepanasan (di atas 85) - sekali lirik langsung ketahuan sensor
-    mana yang perlu diperhatikan.
+  (nama sensor + angka) tapi angkanya diberi warna: HIJAU = normal
+  (di bawah 70 derajat), ORANYE = mulai panas (70-85), MERAH =
+  kepanasan (di atas 85) - sekali lirik langsung ketahuan sensor
+  mana yang perlu diperhatikan.
   - SUHU DI TELEGRAM JUGA BERWARNA. Laporan harian 24 jam kini membawa
-    deretan suhu tiap sensor lengkap dengan penanda warnanya, dan siaga
-    kesehatan kritis ikut menandai suhu yang kepanasan.
+  deretan suhu tiap sensor lengkap dengan penanda warnanya, dan siaga
+  kesehatan kritis ikut menandai suhu yang kepanasan.
   - VERSI PROGRAM KELIHATAN DI DASHBOARD. Bagian bawah halaman kini
-    menuliskan versi yang sedang berjalan, jadi mudah memastikan HP
-    membuka halaman versi terbaru (bila tertulis versi lama, cukup muat
-    ulang halamannya).
+  menuliskan versi yang sedang berjalan, jadi mudah memastikan HP
+  membuka halaman versi terbaru (bila tertulis versi lama, cukup muat
+  ulang halamannya).
 
 BARU DI VERSI 1.12 (kesehatan seluruh komponen PC - untuk PC 24 jam)
 ----------------------------------------------------------------------
   - KARTU "KESEHATAN KOMPONEN" DI DASHBOARD. PC yang menyala 24 jam
-    butuh lebih dari sekadar angka beban: kini ada satu kartu yang
-    meringkas kesehatan SEMUA komponen - CPU, RAM, kapasitas
-    penyimpanan, kesehatan disk fisik (SMART), suhu, GPU, baterai,
-    jaringan (termasuk sambungan internet), dan lama menyala - tiap
-    komponen berstatus titik hijau/kuning/merah plus satu kesimpulan
-    besar SEHAT / WASPADA / KRITIS di atasnya. Diperiksa ulang
-    otomatis tiap 1 menit oleh thread sendiri, jadi dashboard tetap
-    ringan seperti biasa.
+  butuh lebih dari sekadar angka beban: kini ada satu kartu yang
+  meringkas kesehatan SEMUA komponen - CPU, RAM, kapasitas
+  penyimpanan, kesehatan disk fisik (SMART), suhu, GPU, baterai,
+  jaringan (termasuk sambungan internet), dan lama menyala - tiap
+  komponen berstatus titik hijau/kuning/merah plus satu kesimpulan
+  besar SEHAT / WASPADA / KRITIS di atasnya. Diperiksa ulang
+  otomatis tiap 1 menit oleh thread sendiri, jadi dashboard tetap
+  ringan seperti biasa.
   - SIAGA TELEGRAM BILA ADA KOMPONEN KRITIS. Disk yang mulai rusak,
-    suhu yang menahun, RAM yang penuh, atau jaringan yang putus
-    langsung dikabarkan ke bot Telegram (diingatkan ulang paling
-    cepat 1 jam sekali selama masih kritis, dan sekali lagi ketika
-    semua komponen pulih) - PC 24 jam tidak perlu diintip terus
-    menerus untuk tahu ada masalah.
+  suhu yang menahun, RAM yang penuh, atau jaringan yang putus
+  langsung dikabarkan ke bot Telegram (diingatkan ulang paling
+  cepat 1 jam sekali selama masih kritis, dan sekali lagi ketika
+  semua komponen pulih) - PC 24 jam tidak perlu diintip terus
+  menerus untuk tahu ada masalah.
   - LAPORAN HARIAN MEMBAWA KESEHATAN. Ringkasan 24 jam yang dikirim
-    ke Telegram tiap malam (jam 20:00) kini ditambah satu baris
-    kesimpulan kesehatan komponen saat laporan dibuat.
+  ke Telegram tiap malam (jam 20:00) kini ditambah satu baris
+  kesimpulan kesehatan komponen saat laporan dibuat.
 
 BARU DI VERSI 1.11.1 (pesan jelas saat instalasi Python di PC rusak)
 ----------------------------------------------------------------------
   - TRACEBACK MENTAH "DLL load failed while importing select" TIDAK LAGI
-    MUNCUL SAAT PROGRAM DINYALAKAN. Pesan itu sebenarnya tanda
-    instalasi Python di PC itu yang rusak (misalnya berkas dua versi
-    Python tercampur di satu folder, atau Python 32-bit dipasang di
-    Windows 64-bit), bukan kesalahan program Cek PC - dan program
-    tidak bisa memperbaikinya sendiri. Sekarang bila itu terjadi,
-    program berhenti dengan pesan yang menjelaskan apa yang terjadi
-    dan cara memasang ulang Python dengan benar, bukan traceback
-    mentah yang menakutkan.
+  MUNCUL SAAT PROGRAM DINYALAKAN. Pesan itu sebenarnya tanda
+  instalasi Python di PC itu yang rusak (misalnya berkas dua versi
+  Python tercampur di satu folder, atau Python 32-bit dipasang di
+  Windows 64-bit), bukan kesalahan program Cek PC - dan program
+  tidak bisa memperbaikinya sendiri. Sekarang bila itu terjadi,
+  program berhenti dengan pesan yang menjelaskan apa yang terjadi
+  dan cara memasang ulang Python dengan benar, bukan traceback
+  mentah yang menakutkan.
 
 BARU DI VERSI 1.11 (fitur LAN pusat/anak dihapus kembali)
 ----------------------------------------------------------------------
   - FITUR LAN PUSAT/ANAK (v1.10) DICABUT SELURUHNYA. Pemantauan PC
-    tanpa internet lewat pusat di LAN, pemilih PC di dashboard,
-    perintah /pc di bot, server pembaruan LAN, siaran UDP, PERAN.txt,
-    dan IZIN_FIREWALL_LAN.bat dihapus dari program. Tiap PC kembali
-    berdiri sendiri: laporan langsung ke bot Telegram dan pembaruan
-    langsung dari GitHub (PC harus punya internet).
+  tanpa internet lewat pusat di LAN, pemilih PC di dashboard,
+  perintah /pc di bot, server pembaruan LAN, siaran UDP, PERAN.txt,
+  dan IZIN_FIREWALL_LAN.bat dihapus dari program. Tiap PC kembali
+  berdiri sendiri: laporan langsung ke bot Telegram dan pembaruan
+  langsung dari GitHub (PC harus punya internet).
   - Sisa berkas lama boleh dihapus dari folder program: PERAN.txt,
-    lan_status_anak.json, dan IZIN_FIREWALL_LAN.bat (tidak dipakai lagi).
+  lan_status_anak.json, dan IZIN_FIREWALL_LAN.bat (tidak dipakai lagi).
 
 BARU DI VERSI 1.10 (LHM dari folder lain tidak lagi membuat crash; fitur LAN-nya dihapus di v1.11)
 ----------------------------------------------------------------------
   - LHM DARI FOLDER LAIN TIDAK LAGI MEMBUAT CRASH. Bila
-    LibreHardwareMonitor sedang berjalan dari folder lain sementara
-    foldernya belum ada di folder program, MULAI_CEK_PC.bat dulu
-    berhenti total dengan error FileNotFoundError - kini file sensor
-    disiapkan dulu, LHM lama dihentikan bila bisa (bila tidak, port
-    sensor otomatis pindah), lalu instance baru dinyalakan.
+  LibreHardwareMonitor sedang berjalan dari folder lain sementara
+  foldernya belum ada di folder program, MULAI_CEK_PC.bat dulu
+  berhenti total dengan error FileNotFoundError - kini file sensor
+  disiapkan dulu, LHM lama dihentikan bila bisa (bila tidak, port
+  sensor otomatis pindah), lalu instance baru dinyalakan.
 
 BARU DI VERSI 1.9  (perbaikan: gagal kirim ke Telegram karena sertifikat SSL)
 --------------------------------------------------------------------------------
   - GAGAL KIRIM "CERTIFICATE_VERIFY_FAILED ... self-signed certificate in
-    certificate chain". Sebagian jaringan (kantor, sekolah, hotspot,
-    maupun antivirus yang memeriksa HTTPS) menyisipkan sertifikat
-    buatan sendiri di tiap koneksi HTTPS, sehingga Python menolak
-    mengirim apa pun dan bot Telegram diam padahal internetnya sehat.
-    Sekarang pengiriman otomatis dicoba ulang tanpa pemeriksaan
-    sertifikat (dicatat di log; koneksi tetap terenkripsi HTTPS, hanya
-    keaslian sertifikatnya tidak bisa diperiksa pada jaringan itu) -
-    berlaku juga untuk pendengaran chat_id baru, unduhan file sensor/
-    cloudflared, dan pembaruan otomatis. Keadaan itu diingat selama
-    program jalan, jadi hanya percobaan pertama yang dua kali.
+  certificate chain". Sebagian jaringan (kantor, sekolah, hotspot,
+  maupun antivirus yang memeriksa HTTPS) menyisipkan sertifikat
+  buatan sendiri di tiap koneksi HTTPS, sehingga Python menolak
+  mengirim apa pun dan bot Telegram diam padahal internetnya sehat.
+  Sekarang pengiriman otomatis dicoba ulang tanpa pemeriksaan
+  sertifikat (dicatat di log; koneksi tetap terenkripsi HTTPS, hanya
+  keaslian sertifikatnya tidak bisa diperiksa pada jaringan itu) -
+  berlaku juga untuk pendengaran chat_id baru, unduhan file sensor/
+  cloudflared, dan pembaruan otomatis. Keadaan itu diingat selama
+  program jalan, jadi hanya percobaan pertama yang dua kali.
   - PC KANTOR BISA TETAP TERPERIKSA PENUH: simpan sertifikat akar
-    jaringan (dari IT kantor) sebagai file CA_SERTIFIKAT.pem di
-    folder program - sertifikatnya ikut dipercaya dan pemeriksaan
-    sertifikat jalan normal (lihat PANDUAN.txt).
+  jaringan (dari IT kantor) sebagai file CA_SERTIFIKAT.pem di
+  folder program - sertifikatnya ikut dipercaya dan pemeriksaan
+  sertifikat jalan normal (lihat PANDUAN.txt).
 
 BARU DI VERSI 1.8  (perbaikan: bot Telegram diam di satu PC, suhu mati di PC lain)
 --------------------------------------------------------------------------------
   - BOT YANG DIAM KARENA config_telegram.txt. Ternyata config yang disimpan
-    dengan Notepad bisa berawalan tanda BOM (disimpan sebagai "UTF-8 with
-    BOM" / "Unicode") sehingga token & chat_id-nya tidak terbaca - bot
-    diam total tanpa pesan apa pun. Sekarang semua format simpanan
-    Notepad terbaca benar.
+  dengan Notepad bisa berawalan tanda BOM (disimpan sebagai "UTF-8 with
+  BOM" / "Unicode") sehingga token & chat_id-nya tidak terbaca - bot
+  diam total tanpa pesan apa pun. Sekarang semua format simpanan
+  Notepad terbaca benar.
   - BOT LANGSUNG AKTIF TANPA RESTART. Dulu token/chat_id hanya dibaca
-    sekali saat program menyala; bila config diisi SETELAH program
-    jalan, bot tetap diam sampai di-restart. Sekarang perubahan
-    config_telegram.txt terbaca otomatis (dicek tiap 15 detik).
+  sekali saat program menyala; bila config diisi SETELAH program
+  jalan, bot tetap diam sampai di-restart. Sekarang perubahan
+  config_telegram.txt terbaca otomatis (dicek tiap 15 detik).
   - PC YANG BUTUH PROXY. Bila PC ini internetnya lewat proxy, kirim ke
-    api.telegram.org kini dicoba juga lewat pengaturan proxy Windows
-    setelah koneksi langsung gagal (dulu: langsung menyerah).
+  api.telegram.org kini dicoba juga lewat pengaturan proxy Windows
+  setelah koneksi langsung gagal (dulu: langsung menyerah).
   - PESAN TIDAK MENUNDA DASHBOARD. Semua pengiriman Telegram pindah ke
-    thread sendiri; pesan yang gagal terus dicoba ulang tiap 30 detik
-    sampai terkirim, tanpa pernah membuat statistik/dashboard tersendat.
+  thread sendiri; pesan yang gagal terus dicoba ulang tiap 30 detik
+  sampai terkirim, tanpa pernah membuat statistik/dashboard tersendat.
   - STATUS TELEGRAM TERLIHAT. Baris "Telegram" di dashboard (kartu
-    Jaringan) dan di alamat_ip.txt kini menuliskan keadaan sebenarnya:
-    terkirim / belum diisi / gagal kirim + sebabnya (mis. token salah).
+  Jaringan) dan di alamat_ip.txt kini menuliskan keadaan sebenarnya:
+  terkirim / belum diisi / gagal kirim + sebabnya (mis. token salah).
   - SUHU MATI KARENA PORT 8085 DIPAKAI PROGRAM LAIN. Web server sensor
-    (LibreHardwareMonitor) kini otomatis memakai port bebas berikutnya
-    bila 8085 sedang dipakai program lain - dulu suhu mati diam-diam.
+  (LibreHardwareMonitor) kini otomatis memakai port bebas berikutnya
+  bila 8085 sedang dipakai program lain - dulu suhu mati diam-diam.
   - SUHU MATI KARENA LHM LAMA TIDAK BISA DITUTUP. LibreHardwareMonitor
-    yang berjalan sebagai administrator tidak bisa dihentikan program
-    ini; kini tetap dijalankan ulang dengan pengaturan benar + kotak
-    Suhu menjelaskan cara menutupnya sendiri bila perlu.
+  yang berjalan sebagai administrator tidak bisa dihentikan program
+  ini; kini tetap dijalankan ulang dengan pengaturan benar + kotak
+  Suhu menjelaskan cara menutupnya sendiri bila perlu.
   - PENCOBAAN SUHU TIDAK BERHENTI DI 3X. Bila jendela izin Windows
-    terlewat, sensor dicoba nyalakan lagi setiap +-1 jam (dulu: menyerah
-    sampai program dijalankan ulang). Bila .NET Framework terlalu lama,
-    halaman unduhnya dibuka otomatis saat MULAI dijalankan.
+  terlewat, sensor dicoba nyalakan lagi setiap +-1 jam (dulu: menyerah
+  sampai program dijalankan ulang). Bila .NET Framework terlalu lama,
+  halaman unduhnya dibuka otomatis saat MULAI dijalankan.
 
 BARU DI VERSI 1.7.1  (perbaikan untuk PC yang internetnya lama siap)
 -------------------------------------------------------------------
   - ALAMAT IP KINI PASTI SAMPAI KE TELEGRAM. Bila internet PC baru
-    menyala lama (mis. Wi-Fi butuh beberapa menit untuk terhubung),
-    pesan alamat yang gagal terkirim saat program menyala kini
-    dicoba lagi otomatis tiap 30 detik sampai benar-benar terkirim.
-    (Dulu: bila IP lokal tidak berubah, pesan yang gagal itu tidak
-    pernah dicoba lagi sehingga bot Telegram tidak pernah memberi
-    alamat IP.)
+  menyala lama (mis. Wi-Fi butuh beberapa menit untuk terhubung),
+  pesan alamat yang gagal terkirim saat program menyala kini
+  dicoba lagi otomatis tiap 30 detik sampai benar-benar terkirim.
+  (Dulu: bila IP lokal tidak berubah, pesan yang gagal itu tidak
+  pernah dicoba lagi sehingga bot Telegram tidak pernah memberi
+  alamat IP.)
   - SENSOR SUHU TIDAK LAGI MATI HANYA KARENA INTERNET LAMBAR.
-    File sensor (LibreHardwareMonitor) yang gagal diunduh saat
-    program menyala (internet belum siap) kini dicoba lagi otomatis
-    tiap beberapa menit tanpa batas, tanpa jendela izin apa pun;
-    begitu unduhan selesai, sensor dinyalakan sendiri. Kotak Suhu
-    juga kini menjelaskan bila penyebabnya file belum terunduh.
+  File sensor (LibreHardwareMonitor) yang gagal diunduh saat
+  program menyala (internet belum siap) kini dicoba lagi otomatis
+  tiap beberapa menit tanpa batas, tanpa jendela izin apa pun;
+  begitu unduhan selesai, sensor dinyalakan sendiri. Kotak Suhu
+  juga kini menjelaskan bila penyebabnya file belum terunduh.
   - PERIKSA .NET FRAMEWORK LEBIH ANDAL. Windows 10 yang baru
-    menyala sering menjalankan PowerShell sangat lambat sehingga
-    pemeriksaan .NET 4.7.2 (syarat sensor suhu) tidak sempat
-    memberi jawaban dan penyebab suhu mati tidak ketahuan. Kini
-    dibaca langsung dari registry Windows - instan dan pasti.
+  menyala sering menjalankan PowerShell sangat lambat sehingga
+  pemeriksaan .NET 4.7.2 (syarat sensor suhu) tidak sempat
+  memberi jawaban dan penyebab suhu mati tidak ketahuan. Kini
+  dibaca langsung dari registry Windows - instan dan pasti.
   - Bila internet belum siap, alamat IP lokal tetap ditampilkan
-    (diambil dari kartu Wi-Fi/LAN), bukan "tidak terhubung".
+  (diambil dari kartu Wi-Fi/LAN), bukan "tidak terhubung".
 
 BARU DI VERSI 1.7
 -----------------
   - GRAFIK 24 JAM. Grafik CPU/RAM kini menampilkan 24 jam terakhir
-    (satu titik = rata-rata per menit). Ada tombol kecil di kotak
-    grafik untuk berganti tampilan 24 jam <-> 60 menit; pilihan
-    terakhir diingat di HP Anda.
+  (satu titik = rata-rata per menit). Ada tombol kecil di kotak
+  grafik untuk berganti tampilan 24 jam <-> 60 menit; pilihan
+  terakhir diingat di HP Anda.
   - SUHU LEBIH TANGGUH DI WINDOWS 10. Penyebab suhu mati yang paling
-    umum kini ditangani sendiri oleh program: .NET Framework 4.7.2
-    (syarat LibreHardwareMonitor 0.9.6 yang belum ada di Windows 10
-    lama) diperiksa lebih dulu lengkap dengan petunjuk memasangnya;
-    LibreHardwareMonitor yang mati atau salah atur dinyalakan ulang
-    otomatis; dan kotak Suhu kini menuliskan penyebab yang
-    sebenarnya, bukan pesan umum saja.
+  umum kini ditangani sendiri oleh program: .NET Framework 4.7.2
+  (syarat LibreHardwareMonitor 0.9.6 yang belum ada di Windows 10
+  lama) diperiksa lebih dulu lengkap dengan petunjuk memasangnya;
+  LibreHardwareMonitor yang mati atau salah atur dinyalakan ulang
+  otomatis; dan kotak Suhu kini menuliskan penyebab yang
+  sebenarnya, bukan pesan umum saja.
 
 BARU DI VERSI 1.6
 -----------------
   - PORT TIDAK LAGI MEMBUAT PROGRAM GAGAL. Dulu, bila port 8000 masih
-    dipakai (sisa proses lama / program lain), program langsung mati.
-    Sekarang: sisa Cek PC lama dihentikan dulu; bila port cuma
-    tertahan bekas koneksi lama (TIME_WAIT) tetap dipakai; bila
-    benar-benar dipakai program lain, otomatis pindah ke port bebas
-    berikutnya. Alamat terbaru selalu dikirim ke Telegram dan tertulis
-    di alamat_ip.txt.
+  dipakai (sisa proses lama / program lain), program langsung mati.
+  Sekarang: sisa Cek PC lama dihentikan dulu; bila port cuma
+  tertahan bekas koneksi lama (TIME_WAIT) tetap dipakai; bila
+  benar-benar dipakai program lain, otomatis pindah ke port bebas
+  berikutnya. Alamat terbaru selalu dikirim ke Telegram dan tertulis
+  di alamat_ip.txt.
   - STOP dan deteksi "sudah berjalan" kini mengenali Cek PC dari
-    folder mana pun di PC itu (dulu hanya folder yang sama).
+  folder mana pun di PC itu (dulu hanya folder yang sama).
 
 BARU DI VERSI 1.5
 -----------------
   - GRAFIK CPU/RAM DIPERBAIKI. Grafik 60 menit ternyata tidak pernah
-    menggambar sama sekali sejak versi pertama: data CPU & RAM yang
-    sudah dikumpulkan selalu terbuang karena penampung riwayatnya
-    salah tulis ukuran (nol). Sekarang data tersimpan dan grafik
-    menggambar garis CPU & RAM seperti mestinya.
+  menggambar sama sekali sejak versi pertama: data CPU & RAM yang
+  sudah dikumpulkan selalu terbuang karena penampung riwayatnya
+  salah tulis ukuran (nol). Sekarang data tersimpan dan grafik
+  menggambar garis CPU & RAM seperti mestinya.
   - Grafik kini memakai waktu PC sebagai patokan sumbu waktu, jadi
-    tetap benar walau jam HP dan jam PC berbeda; dan bila terjadi
-    kesalahan menggambar, pesannya tampil di kotak grafik (tidak
-    gagal diam-diam lagi).
+  tetap benar walau jam HP dan jam PC berbeda; dan bila terjadi
+  kesalahan menggambar, pesannya tampil di kotak grafik (tidak
+  gagal diam-diam lagi).
   - Sumber pembaruan pindah ke repo privat gall54p-web/Qw dengan repo
-    cadangan publik gall54p-web/CPU. Repo privat butuh token sekali
-    isi di config_github.txt (caranya di PANDUAN.txt); tanpa token,
-    pembaruan tetap jalan lewat repo cadangan.
+  cadangan publik gall54p-web/CPU. Repo privat butuh token sekali
+  isi di config_github.txt (caranya di PANDUAN.txt); tanpa token,
+  pembaruan tetap jalan lewat repo cadangan.
   - Perintah baru:  python cek_pc.py --cek-github  untuk memeriksa
-    hubungan ke repo pembaruan dan kebenaran token.
+  hubungan ke repo pembaruan dan kebenaran token.
 
 BARU DI VERSI 1.4
 -----------------
   - Pesan Telegram "program aktif" kini dikirim SEGERA saat program
-    dinyalakan. Dulu ia menunggu tunnel Cloudflare siap dulu (bisa
-    puluhan detik) sehingga pesan lama sampai; sekarang pesan pertama
-    berisi alamat lokal langsung meluncur, lalu alamat internet
-    dikirim menyusul begitu tunnel siap.
+  dinyalakan. Dulu ia menunggu tunnel Cloudflare siap dulu (bisa
+  puluhan detik) sehingga pesan lama sampai; sekarang pesan pertama
+  berisi alamat lokal langsung meluncur, lalu alamat internet
+  dikirim menyusul begitu tunnel siap.
   - Browser di PC TIDAK lagi dibuka otomatis saat program dinyalakan
-    atau dijalankan ulang setelah pembaruan (dashboard memang dipakai
-    dari HP/iPhone).
+  atau dijalankan ulang setelah pembaruan (dashboard memang dipakai
+  dari HP/iPhone).
   - cloudflared (tunnel Cloudflare) otomatis diganti versi terbaru
-    bila salinan di folder program sudah lebih tua dari +-120 hari.
+  bila salinan di folder program sudah lebih tua dari +-120 hari.
 
 BARU DI VERSI 1.3
 -----------------
   - Analisa 24 jam: program terus mencatat beban CPU dan RAM tiap
-    aplikasi selama 24 jam terakhir. Hasilnya tampil di dashboard
-    (bagian "Analisa 24 Jam"), tersimpan di laporan_24jam.txt, dan
-    ringkasannya dikirim ke Telegram sekali sehari (jam 20:00).
+  aplikasi selama 24 jam terakhir. Hasilnya tampil di dashboard
+  (bagian "Analisa 24 Jam"), tersimpan di laporan_24jam.txt, dan
+  ringkasannya dikirim ke Telegram sekali sehari (jam 20:00).
 
 BARU DI VERSI 1.2
 -----------------
   - Alamat PC (IP lokal + alamat internet) otomatis dikirim ke bot
-    Telegram setiap program dinyalakan dan setiap kali alamatnya
-    berubah. Pengaturannya ada di file config_telegram.txt.
+  Telegram setiap program dinyalakan dan setiap kali alamatnya
+  berubah. Pengaturannya ada di file config_telegram.txt.
   - Pembaruan otomatis: program mengecek repo GitHub
-    (gall54p-web/CPU) saat dinyalakan dan setiap 6 jam; bila ada
-    versi baru, ia mengunduh, memasang sendiri, lalu menjalankan
-    ulang dirinya.
+  (gall54p-web/CPU) saat dinyalakan dan setiap 6 jam; bila ada
+  versi baru, ia mengunduh, memasang sendiri, lalu menjalankan
+  ulang dirinya.
 
 Kebutuhan : Python 3.7+ dan modul psutil  (python -m pip install psutil)
             Modul qrcode opsional, untuk kode QR di terminal.
