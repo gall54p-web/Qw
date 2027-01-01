@@ -348,8 +348,7 @@ CARA PAKAI PALING CEPAT
 6. Buka Telegram: pesan dari bot berisi alamat PC sudah menunggu.
 
    Tips biar seperti aplikasi: di Safari iPhone, tekan tombol
-   Bagikan (kotak dengan panah ke atas) -> "Tambahkan ke Layar
-   Utama".
+   Bagikan (kotak dengan panah ke atas) -> "Tambahkan ke Layan Utama".
 
 
 SAAT PERTAMA KALI DIJALANKAN
@@ -763,7 +762,7 @@ dan jalankan STOP bila tidak dipakai.
 UNTUK PENGECEKAN (boleh diabaikan)
 ----------------------------------
     python test_cek_pc.py
-Meriksa bagian pembacaan suhu, file alamat, pengaturan
+Memeriksa bagian pembacaan suhu, file alamat, pengaturan
 Telegram, analisa 24 jam, perbaikan grafik, urutan repo
 pembaruan, pembandingan versi, pemulihan port otomatis,
 pengiriman Telegram di jaringan bersertifikat sendiri (v1.9),

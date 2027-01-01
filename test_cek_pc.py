@@ -538,7 +538,7 @@ def tes_v1_8():
 
     # ---- 1) config_telegram.txt hasil simpanan Notepad apa pun terbaca:
     #         UTF-8 with BOM dan "Unicode" (UTF-16) dulu membuat token
-    #         tidak ketemu -> bot diam total tanpa pesan error ----
+    #         tidak ketemu - bot diam total tanpa pesan error ----
     with tempfile.TemporaryDirectory() as tmp:
         asli_tg_file = cek_pc.TELEGRAM_FILE
         asli_gh_file = cek_pc.GITHUB_FILE
@@ -866,9 +866,7 @@ def tes_v1_9():
                 def read(self):
                     return json.dumps({"result": [
                         {"update_id": 7, "message": {"chat": {"id": 194,
-                          "first_name": "Pengguna"}}}]}) if False else json.dumps({"result": [
-                        {"update_id": 7, "message": {"chat": {"id": 194,
-                          "first_name": "Pengguna"}}}]})
+                          "first_name": "Pengguna"}}}]}).encode("utf-8")
 
             return R()
 
@@ -1180,8 +1178,6 @@ def tes_v1_12_2():
         cek_pc.BASE_DIR = asli_base
 
     print("Cek fitur v1.12.2 (pasangan berkas selalu seumur) lulus.")
-
-
 
 
 
