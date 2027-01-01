@@ -1,2560 +1,413 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-CEK KONDISI PC - pantau PC Anda dari iPhone / HP
-=================================================
-Menampilkan CPU, RAM, disk, suhu, jaringan, aplikasi paling berat,
-dan grafik CPU/RAM 24 jam terakhir (bisa diperinci 60 menit) pada
-halaman web yang bisa dibuka lewat Safari iPhone, dari Wi-Fi lokal
-maupun dari mana saja lewat internet (tunnel Cloudflare).
-
-CARA PAKAI
-----------
-  Mode internet (dari mana saja) : python cek_pc.py --internet
-  Mode lokal    (Wi-Fi sama)     : python cek_pc.py
-  Ganti port                     : python cek_pc.py --port 8080
-  Dengan PIN (opsional)          : python cek_pc.py --internet --pin 123456
-  Jalan di latar belakang        : python cek_pc.py --background --internet
-  Hentikan yang di latar belakang: python cek_pc.py --stop
-  Pasang sensor suhu (Windows)   : python cek_pc.py --setup-suhu
-  Periksa pembaruan dari GitHub  : python cek_pc.py --update
-  Periksa hubungan ke repo       : python cek_pc.py --cek-github
-  Tes kirim pesan Telegram       : python cek_pc.py --telegram-test
-
-BARU DI VERSI 1.12.1 (suhu berwarna merah-hijau - ringkas tapi detail)
-----------------------------------------------------------------------
-  - KOTAK SUHU DI DASHBOARD KINI BERWARNA. Tampilan tetap ringkas
-  (nama sensor + angka) tapi angkanya diberi warna: HIJAU = normal
-  (di bawah 70 derajat), ORANYE = mulai panas (70-85), MERAH =
-  kepanasan (di atas 85) - sekali lirik langsung ketahuan sensor
-  mana yang perlu diperhatikan.
-  - SUHU DI TELEGRAM JUGA BERWARNA. Laporan harian 24 jam kini membawa
-  deretan suhu tiap sensor lengkap dengan penanda warnanya, dan siaga
-  kesehatan kritis ikut menandai suhu yang kepanasan.
-  - VERSI PROGRAM KELIHATAN DI DASHBOARD. Bagian bawah halaman kini
-  menuliskan versi yang sedang berjalan, jadi mudah memastikan HP
-  membuka halaman versi terbaru (bila tertulis versi lama, cukup muat
-  ulang halamannya).
-
-BARU DI VERSI 1.12 (kesehatan seluruh komponen PC - untuk PC 24 jam)
-----------------------------------------------------------------------
-  - KARTU "KESEHATAN KOMPONEN" DI DASHBOARD. PC yang menyala 24 jam
-  butuh lebih dari sekadar angka beban: kini ada satu kartu yang
-  meringkas kesehatan SEMUA komponen - CPU, RAM, kapasitas
-  penyimpanan, kesehatan disk fisik (SMART), suhu, GPU, baterai,
-  jaringan (termasuk sambungan internet), dan lama menyala - tiap
-  komponen berstatus titik hijau/kuning/merah plus satu kesimpulan
-  besar SEHAT / WASPADA / KRITIS di atasnya. Diperiksa ulang
-  otomatis tiap 1 menit oleh thread sendiri, jadi dashboard tetap
-  ringan seperti biasa.
-  - SIAGA TELEGRAM BILA ADA KOMPONEN KRITIS. Disk yang mulai rusak,
-  suhu yang menahun, RAM yang penuh, atau jaringan yang putus
-  langsung dikabarkan ke bot Telegram (diingatkan ulang paling
-  cepat 1 jam sekali selama masih kritis, dan sekali lagi ketika
-  semua komponen pulih) - PC 24 jam tidak perlu diintip terus
-  menerus untuk tahu ada masalah.
-  - LAPORAN HARIAN MEMBAWA KESEHATAN. Ringkasan 24 jam yang dikirim
-  ke Telegram tiap malam (jam 20:00) kini ditambah satu baris
-  kesimpulan kesehatan komponen saat laporan dibuat.
-
-BARU DI VERSI 1.11.1 (pesan jelas saat instalasi Python di PC rusak)
-----------------------------------------------------------------------
-  - TRACEBACK MENTAH "DLL load failed while importing select" TIDAK LAGI
-  MUNCUL SAAT PROGRAM DINYALAKAN. Pesan itu sebenarnya tanda
-  instalasi Python di PC itu yang rusak (misalnya berkas dua versi
-  Python tercampur di satu folder, atau Python 32-bit dipasang di
-  Windows 64-bit), bukan kesalahan program Cek PC - dan program
-  tidak bisa memperbaikinya sendiri. Sekarang bila itu terjadi,
-  program berhenti dengan pesan yang menjelaskan apa yang terjadi
-  dan cara memasang ulang Python dengan benar, bukan traceback
-  mentah yang menakutkan.
-
-BARU DI VERSI 1.11 (fitur LAN pusat/anak dihapus kembali)
-----------------------------------------------------------------------
-  - FITUR LAN PUSAT/ANAK (v1.10) DICABUT SELURUHNYA. Pemantauan PC
-  tanpa internet lewat pusat di LAN, pemilih PC di dashboard,
-  perintah /pc di bot, server pembaruan LAN, siaran UDP, PERAN.txt,
-  dan IZIN_FIREWALL_LAN.bat dihapus dari program. Tiap PC kembali
-  berdiri sendiri: laporan langsung ke bot Telegram dan pembaruan
-  langsung dari GitHub (PC harus punya internet).
-  - Sisa berkas lama boleh dihapus dari folder program: PERAN.txt,
-  lan_status_anak.json, dan IZIN_FIREWALL_LAN.bat (tidak dipakai lagi).
-
-BARU DI VERSI 1.10 (LHM dari folder lain tidak lagi membuat crash; fitur LAN-nya dihapus di v1.11)
-----------------------------------------------------------------------
-  - LHM DARI FOLDER LAIN TIDAK LAGI MEMBUAT CRASH. Bila
-  LibreHardwareMonitor sedang berjalan dari folder lain sementara
-  foldernya belum ada di folder program, MULAI_CEK_PC.bat dulu
-  berhenti total dengan error FileNotFoundError - kini file sensor
-  disiapkan dulu, LHM lama dihentikan bila bisa (bila tidak, port
-  sensor otomatis pindah), lalu instance baru dinyalakan.
-
-BARU DI VERSI 1.9  (perbaikan: gagal kirim ke Telegram karena sertifikat SSL)
---------------------------------------------------------------------------------
-  - GAGAL KIRIM "CERTIFICATE_VERIFY_FAILED ... self-signed certificate in
-  certificate chain". Sebagian jaringan (kantor, sekolah, hotspot,
-  maupun antivirus yang memeriksa HTTPS) menyisipkan sertifikat
-  buatan sendiri di tiap koneksi HTTPS, sehingga Python menolak
-  mengirim apa pun dan bot Telegram diam padahal internetnya sehat.
-  Sekarang pengiriman otomatis dicoba ulang tanpa pemeriksaan
-  sertifikat (dicatat di log; koneksi tetap terenkripsi HTTPS, hanya
-  keaslian sertifikatnya tidak bisa diperiksa pada jaringan itu) -
-  berlaku juga untuk pendengaran chat_id baru, unduhan file sensor/
-  cloudflared, dan pembaruan otomatis. Keadaan itu diingat selama
-  program jalan, jadi hanya percobaan pertama yang dua kali.
-  - PC KANTOR BISA TETAP TERPERIKSA PENUH: simpan sertifikat akar
-  jaringan (dari IT kantor) sebagai file CA_SERTIFIKAT.pem di
-  folder program - sertifikatnya ikut dipercaya dan pemeriksaan
-  sertifikat jalan normal (lihat PANDUAN.txt).
-
-BARU DI VERSI 1.8  (perbaikan: bot Telegram diam di satu PC, suhu mati di PC lain)
---------------------------------------------------------------------------------
-  - BOT YANG DIAM KARENA config_telegram.txt. Ternyata config yang disimpan
-  dengan Notepad bisa berawalan tanda BOM (disimpan sebagai "UTF-8 with
-  BOM" / "Unicode") sehingga token & chat_id-nya tidak terbaca - bot
-  diam total tanpa pesan apa pun. Sekarang semua format simpanan
-  Notepad terbaca benar.
-  - BOT LANGSUNG AKTIF TANPA RESTART. Dulu token/chat_id hanya dibaca
-  sekali saat program menyala; bila config diisi SETELAH program
-  jalan, bot tetap diam sampai di-restart. Sekarang perubahan
-  config_telegram.txt terbaca otomatis (dicek tiap 15 detik).
-  - PC YANG BUTUH PROXY. Bila PC ini internetnya lewat proxy, kirim ke
-  api.telegram.org kini dicoba juga lewat pengaturan proxy Windows
-  setelah koneksi langsung gagal (dulu: langsung menyerah).
-  - PESAN TIDAK MENUNDA DASHBOARD. Semua pengiriman Telegram pindah ke
-  thread sendiri; pesan yang gagal terus dicoba ulang tiap 30 detik
-  sampai terkirim, tanpa pernah membuat statistik/dashboard tersendat.
-  - STATUS TELEGRAM TERLIHAT. Baris "Telegram" di dashboard (kartu
-  Jaringan) dan di alamat_ip.txt kini menuliskan keadaan sebenarnya:
-  terkirim / belum diisi / gagal kirim + sebabnya (mis. token salah).
-  - SUHU MATI KARENA PORT 8085 DIPAKAI PROGRAM LAIN. Web server sensor
-  (LibreHardwareMonitor) kini otomatis memakai port bebas berikutnya
-  bila 8085 sedang dipakai program lain - dulu suhu mati diam-diam.
-  - SUHU MATI KARENA LHM LAMA TIDAK BISA DITUTUP. LibreHardwareMonitor
-  yang berjalan sebagai administrator tidak bisa dihentikan program
-  ini; kini tetap dijalankan ulang dengan pengaturan benar + kotak
-  Suhu menjelaskan cara menutupnya sendiri bila perlu.
-  - PENCOBAAN SUHU TIDAK BERHENTI DI 3X. Bila jendela izin Windows
-  terlewat, sensor dicoba nyalakan lagi setiap +-1 jam (dulu: menyerah
-  sampai program dijalankan ulang). Bila .NET Framework terlalu lama,
-  halaman unduhnya dibuka otomatis saat MULAI dijalankan.
-
-BARU DI VERSI 1.7.1  (perbaikan untuk PC yang internetnya lama siap)
--------------------------------------------------------------------
-  - ALAMAT IP KINI PASTI SAMPAI KE TELEGRAM. Bila internet PC baru
-  menyala lama (mis. Wi-Fi butuh beberapa menit untuk terhubung),
-  pesan alamat yang gagal terkirim saat program menyala kini
-  dicoba lagi otomatis tiap 30 detik sampai benar-benar terkirim.
-  (Dulu: bila IP lokal tidak berubah, pesan yang gagal itu tidak
-  pernah dicoba lagi sehingga bot Telegram tidak pernah memberi
-  alamat IP.)
-  - SENSOR SUHU TIDAK LAGI MATI HANYA KARENA INTERNET LAMBAR.
-  File sensor (LibreHardwareMonitor) yang gagal diunduh saat
-  program menyala (internet belum siap) kini dicoba lagi otomatis
-  tiap beberapa menit tanpa batas, tanpa jendela izin apa pun;
-  begitu unduhan selesai, sensor dinyalakan sendiri. Kotak Suhu
-  juga kini menjelaskan bila penyebabnya file belum terunduh.
-  - PERIKSA .NET FRAMEWORK LEBIH ANDAL. Windows 10 yang baru
-  menyala sering menjalankan PowerShell sangat lambat sehingga
-  pemeriksaan .NET 4.7.2 (syarat sensor suhu) tidak sempat
-  memberi jawaban dan penyebab suhu mati tidak ketahuan. Kini
-  dibaca langsung dari registry Windows - instan dan pasti.
-  - Bila internet belum siap, alamat IP lokal tetap ditampilkan
-  (diambil dari kartu Wi-Fi/LAN), bukan "tidak terhubung".
-
-BARU DI VERSI 1.7
------------------
-  - GRAFIK 24 JAM. Grafik CPU/RAM kini menampilkan 24 jam terakhir
-  (satu titik = rata-rata per menit). Ada tombol kecil di kotak
-  grafik untuk berganti tampilan 24 jam <-> 60 menit; pilihan
-  terakhir diingat di HP Anda.
-  - SUHU LEBIH TANGGUH DI WINDOWS 10. Penyebab suhu mati yang paling
-  umum kini ditangani sendiri oleh program: .NET Framework 4.7.2
-  (syarat LibreHardwareMonitor 0.9.6 yang belum ada di Windows 10
-  lama) diperiksa lebih dulu lengkap dengan petunjuk memasangnya;
-  LibreHardwareMonitor yang mati atau salah atur dinyalakan ulang
-  otomatis; dan kotak Suhu kini menuliskan penyebab yang
-  sebenarnya, bukan pesan umum saja.
-
-BARU DI VERSI 1.6
------------------
-  - PORT TIDAK LAGI MEMBUAT PROGRAM GAGAL. Dulu, bila port 8000 masih
-  dipakai (sisa proses lama / program lain), program langsung mati.
-  Sekarang: sisa Cek PC lama dihentikan dulu; bila port cuma
-  tertahan bekas koneksi lama (TIME_WAIT) tetap dipakai; bila
-  benar-benar dipakai program lain, otomatis pindah ke port bebas
-  berikutnya. Alamat terbaru selalu dikirim ke Telegram dan tertulis
-  di alamat_ip.txt.
-  - STOP dan deteksi "sudah berjalan" kini mengenali Cek PC dari
-  folder mana pun di PC itu (dulu hanya folder yang sama).
-
-BARU DI VERSI 1.5
------------------
-  - GRAFIK CPU/RAM DIPERBAIKI. Grafik 60 menit ternyata tidak pernah
-  menggambar sama sekali sejak versi pertama: data CPU & RAM yang
-  sudah dikumpulkan selalu terbuang karena penampung riwayatnya
-  salah tulis ukuran (nol). Sekarang data tersimpan dan grafik
-  menggambar garis CPU & RAM seperti mestinya.
-  - Grafik kini memakai waktu PC sebagai patokan sumbu waktu, jadi
-  tetap benar walau jam HP dan jam PC berbeda; dan bila terjadi
-  kesalahan menggambar, pesannya tampil di kotak grafik (tidak
-  gagal diam-diam lagi).
-  - Sumber pembaruan pindah ke repo privat gall54p-web/Qw dengan repo
-  cadangan publik gall54p-web/CPU. Repo privat butuh token sekali
-  isi di config_github.txt (caranya di PANDUAN.txt); tanpa token,
-  pembaruan tetap jalan lewat repo cadangan.
-  - Perintah baru:  python cek_pc.py --cek-github  untuk memeriksa
-  hubungan ke repo pembaruan dan kebenaran token.
-
-BARU DI VERSI 1.4
------------------
-  - Pesan Telegram "program aktif" kini dikirim SEGERA saat program
-  dinyalakan. Dulu ia menunggu tunnel Cloudflare siap dulu (bisa
-  puluhan detik) sehingga pesan lama sampai; sekarang pesan pertama
-  berisi alamat lokal langsung meluncur, lalu alamat internet
-  dikirim menyusul begitu tunnel siap.
-  - Browser di PC TIDAK lagi dibuka otomatis saat program dinyalakan
-  atau dijalankan ulang setelah pembaruan (dashboard memang dipakai
-  dari HP/iPhone).
-  - cloudflared (tunnel Cloudflare) otomatis diganti versi terbaru
-  bila salinan di folder program sudah lebih tua dari +-120 hari.
-
-BARU DI VERSI 1.3
------------------
-  - Analisa 24 jam: program terus mencatat beban CPU dan RAM tiap
-  aplikasi selama 24 jam terakhir. Hasilnya tampil di dashboard
-  (bagian "Analisa 24 Jam"), tersimpan di laporan_24jam.txt, dan
-  ringkasannya dikirim ke Telegram sekali sehari (jam 20:00).
-
-BARU DI VERSI 1.2
------------------
-  - Alamat PC (IP lokal + alamat internet) otomatis dikirim ke bot
-  Telegram setiap program dinyalakan dan setiap kali alamatnya
-  berubah. Pengaturannya ada di file config_telegram.txt.
-  - Pembaruan otomatis: program mengecek repo GitHub
-  (gall54p-web/CPU) saat dinyalakan dan setiap 6 jam; bila ada
-  versi baru, ia mengunduh, memasang sendiri, lalu menjalankan
-  ulang dirinya.
-
-Kebutuhan : Python 3.7+ dan modul psutil  (python -m pip install psutil)
-            Modul qrcode opsional, untuk kode QR di terminal.
+CEK KONDISI PC - v1.12.2 (pemasang sementara)
+================================================
+Dipasang oleh pembaruan otomatis dari v1.12.1. Tugasnya satu kali
+saja: mengambil cek_pc.py v1.12.1 (dari cadangan .lama di folder ini,
+atau dari GitHub bila cadangan tidak ada), menerapkan perbaikan
+v1.12.2 (pasangan berkas selalu seumur), lalu mengganti dirinya
+sendiri dengan hasilnya dan menjalankan ulang program.
 """
-
-import argparse
-import base64
-import hashlib
-import json
 import os
-import platform
-import re
-import secrets
-import shutil
-import socket
-import ssl
 import subprocess
 import sys
-import threading
 import time
-import urllib.error
 import urllib.request
-import xml.etree.ElementTree as ET
-import zipfile
-from collections import deque
 
-# v1.11.1: bila instalasi Python di PC rusak (misalnya berkas dua versi
-# Python tercampur, atau Python 32-bit di Windows 64-bit), impor ini
-# gagal dengan "DLL load failed while importing select" - dulu program
-# mati dengan traceback mentah. Sekarang dijelaskan dengan kata-kata
-# yang jelas apa yang terjadi dan cara memperbaikinya; program memang
-# tidak bisa berjalan sampai Python-nya diperbaiki.
-try:
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-except ImportError as _e:
-    print("[X] Bagian inti Python gagal dimuat: %s" % _e)
-    print("    Ini bukan kesalahan program Cek PC. Tanda seperti ini")
-    print("    berarti instalasi Python di PC ini rusak - biasanya")
-    print("    berkas dua versi Python tercampur di satu folder, atau")
-    print("    Python 32-bit dipasang di Windows 64-bit. Program tidak")
-    print("    bisa berjalan sampai instalasi Python diperbaiki.")
-    print("")
-    print("    Cara memperbaiki:")
-    print("      1. Unduh instalasi Python terbaru dari www.python.org")
-    print("         (pilih installer Windows 64-bit bila Windows Anda")
-    print("         64-bit).")
-    print("      2. Jalankan installernya; bila ada pilihan Repair pilih")
-    print("         itu. Bila tidak ada, lepaskan Python lama lewat")
-    print("         Settings > Apps, lalu pasang yang baru.")
-    print("      3. Setelah selesai, pasang lagi modulnya:")
-    print("             python -m pip install psutil")
-    print("      4. Jalankan lagi MULAI_CEK_PC.bat.")
-    sys.exit(1)
+__version__ = "1.12.2"
+_BOOTSTRAP_V1122 = True
 
-from urllib.parse import parse_qs, urlencode
-
-try:
-    import psutil
-except ImportError:
-    print("Modul 'psutil' belum terpasang.")
-    print("Jalankan perintah berikut, lalu coba lagi:")
-    print("    python -m pip install psutil")
-    sys.exit(1)
-
-__version__ = "1.12.1"
-IS_WINDOWS = platform.system() == "Windows"
+IS_WINDOWS = os.name == "nt"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-TUNNEL_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
-
-SAMPLE_INTERVAL = 2.0      # detik - pembaruan statistik
-HISTORY_INTERVAL = 5.0      # detik - satu titik grafik (tampilan 60 mnt)
-HISTORY_SECONDS = 3600.0    # rentang tampilan rinci: 60 menit
-# v1.7: tampilan utama grafik = 24 jam; tiap titik = rata-rata per menit
-HISTORY24_INTERVAL = 60.0
-HISTORY24_MINUTES = 24 * 60
-DISK_INTERVAL = 5.0
-TEMP_INTERVAL = 30.0
-COOKIE_OK = "cekpc_ok"
-
-ADDR_FILE = os.path.join(BASE_DIR, "alamat_ip.txt")
-QR_FILE = os.path.join(BASE_DIR, "qr_cek_pc.png")
-LOG_FILE = os.path.join(BASE_DIR, "cek_pc.log")
-
-# Notifikasi Telegram: pengaturan di config_telegram.txt
-TELEGRAM_FILE = os.path.join(BASE_DIR, "config_telegram.txt")
-TELEGRAM_API = "https://api.telegram.org/bot%s/%s"
-
-# v1.5: token akses repo privat (opsional), pengaturan di config_github.txt
-GITHUB_FILE = os.path.join(BASE_DIR, "config_github.txt")
-
-# Pembaruan otomatis dari GitHub (repo tempat versi terbaru disimpan).
-# v1.5: repo utama Qw bersifat PRIVAT - butuh token di config_github.txt
-# agar bisa dibaca; bila tidak terbaca, program memakai repo cadangan CPU.
 REPO_OWNER = "gall54p-web"
-REPO_NAME = "Qw"
-REPO_CADANGAN = "CPU"
 REPO_BRANCH = "main"
-UPDATE_INTERVAL = 6 * 3600.0      # cek pembaruan tiap 6 jam
-UPDATE_DELAY = 20.0               # jeda sebelum cek pertama setelah mulai
-
-# v1.4: salinan cloudflared milik kita diganti versi terbaru bila lebih tua dari ini
-CLOUDFLARED_MAKS_UMUR = 120 * 86400.0
-ARGS_FILE = os.path.join(BASE_DIR, ".cekpc_argumen.json")
-
-# Analisa pemakaian per aplikasi: jendela 24 jam (v1.3)
-ANALISA_FILE = os.path.join(BASE_DIR, "analisa_proses.json")
-LAPORAN_FILE = os.path.join(BASE_DIR, "laporan_24jam.txt")
-ANALISA_JENDELA = 24 * 3600.0     # data lebih tua dari ini dibuang
-ANALISA_SIMPAN = 300.0            # simpan ke file tiap 5 menit
-LAPOR_JAM = 20                    # jam kirim laporan harian ke Telegram
-
-# v1.12: pemeriksaan kesehatan seluruh komponen PC (kartu "Kesehatan
-# Komponen" di dashboard) - dikumpulkan tiap 1 menit di thread sendiri.
-SEHAT_INTERVAL = 60.0
-SEHAT_SEMBUH_JEDA = 3600.0        # jeda ulang siaga Telegram komponen kritis
-
-# LibreHardwareMonitor: program gratis sumber data suhu di Windows.
-LHM_DIR = os.path.join(BASE_DIR, "LibreHardwareMonitor")
-LHM_EXE = os.path.join(LHM_DIR, "LibreHardwareMonitor.exe")
-LHM_CONFIG = os.path.join(LHM_DIR, "LibreHardwareMonitor.config")
-LHM_PORT = 8085
-LHM_URL = ("https://github.com/LibreHardwareMonitor/LibreHardwareMonitor"
-           "/releases/download/v0.9.6/LibreHardwareMonitor.zip")
-LHM_SHA256 = "086d9f1b5a99e643edc2cfaaac16051685b551e4c5ac0b32a57c58c0e529c001"
-
-# v1.7: LHM 0.9.6 butuh .NET Framework 4.7.2 (bawaan Windows 10 1803+ /
-# Windows 11). Angka "Release" registry 461808 = 4.7.2; lebih kecil
-# berarti LHM tidak akan bisa berjalan (penyebab suhu mati yang paling
-# sering di Windows 10 yang belum pernah di-update).
-DOTNET_MIN = 461808
-# v1.8: halaman unduh .NET 4.7.2 (dibuka di browser saat .NET terlalu lama)
-DOTNET_HALAMAN = "https://dotnet.microsoft.com/download/dotnet-framework/net472"
-
-# v1.8: pesan peringatan .NET hanya sekali per sesi (tidak tiap percobaan)
-_DOTNET_SUDAH = False
-
-PORT = 8000
-TUNNEL_URL = None
-PIN = None
-MONITOR = None
-TUNNEL_PROC = None
-LATAR = False        # True bila ini instance server yang berjalan di latar belakang
-
-# Keadaan notifikasi Telegram (diisi saat program mulai)
-# v1.8: err/ok_time/pakai_proxy untuk status di dashboard; kunci agar
-# pengiriman tidak pernah menumpuk; kirim_ip/kirim_key pesan yang sedang
-# menunggu terkirim (dikirim ulang oleh telegram_loop sampai sampai).
-TG = {"token": "", "chat": "", "on": False, "siap": False,
-      "last_key": None, "last_time": 0.0, "err_time": 0.0,
-      "err": "", "ok_time": 0.0, "pakai_proxy": False, "dari_cli": False,
-      "mulai_terkirim": False, "kirim_ip": None, "kirim_key": None,
-      "sehat_t": 0.0, "sehat_pulih": True,     # v1.12: siaga kesehatan
-      "kunci": threading.Lock()}
-
-# v1.8: waktu modifikasi config_telegram.txt yang terakhir dibaca
-TG_MTIME = None
-
-# v1.5: token GitHub untuk membaca repo privat (diisi saat program mulai)
-GH = {"token": ""}
-
-# v1.7: sebab terakhir sensor suhu tidak terbaca - dipakai supaya pesan
-# di kotak Suhu menjelaskan masalah yang sebenarnya, bukan tebak-tebakan
-SUHU_SEBAB = ""
+# Commit repo tempat cek_pc.py masih v1.12.1 (untuk fallback unduhan)
+_V1121_URL = [
+    "https://raw.githubusercontent.com/%s/Qw/9c5e1d0/cek_pc.py",
+    "https://raw.githubusercontent.com/%s/CPU/150d027/cek_pc.py",
+]
 
 
-def log(msg):
-    print(msg, flush=True)
-
-
-# ==================================================================
-#  SERTIFIKAT SSL JARINGAN YANG MENYISIPKAN SIJILNYA SENDIRI (v1.9)
-# ==================================================================
-# Sebagian jaringan (kantor, sekolah, hotspot, maupun antivirus yang
-# memeriksa HTTPS) mengganti sertifikat situs dengan sertifikat buatan
-# sendiri. Python lalu menolak koneksi dengan pesan
-#   "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed:
-#    self-signed certificate in certificate chain"
-# sehingga pengiriman Telegram kandas padahal internetnya sehat.
-# Ditangani berurutan:
-#   1. kirim dengan pemeriksaan sertifikat normal (termasuk toko
-#      sertifikat Windows); file CA_SERTIFIKAT.pem di folder program
-#      (mis. sertifikat kantor dari IT) ikut dipercaya bila ada
-#   2. bila yang menolak memang sertifikatnya: kirim ulang sekali tanpa
-#      pemeriksaan sertifikat (dicatat di log; koneksi tetap terenkripsi
-#      HTTPS, hanya keaslian sertifikatnya tak bisa diperiksa)
-# Keadaan "jaringan ini memaksa sertifikat sendiri" diingat selama
-# program jalan, jadi hanya percobaan pertama yang dua kali.
-CA_FILE = os.path.join(BASE_DIR, "CA_SERTIFIKAT.pem")
-_SSL_SANTAI = False          # True = jaringan ini menyisipkan sertifikat
-
-
-def _ssl_context():
-    """Context SSL yang dipakai semua koneksi https program ini.
-
-    Dipasang ke ssl._create_default_https_context (titik yang dibaca
-    urllib setiap kali membangun koneksi https) sehingga pengiriman
-    Telegram, pendengaran bot, pembaruan otomatis, dan unduhan file
-    semuanya memakai pengaturan yang sama.
-    """
-    if _SSL_SANTAI:
-        return ssl._create_unverified_context()
-    ctx = ssl.create_default_context()
-    if os.path.isfile(CA_FILE):
+def _unduh_v1121(timeout=60.0):
+    """Cadangan: unduh cek_pc.py v1.12.1 dari riwayat commit GitHub."""
+    for pola in _V1121_URL:
         try:
-            ctx.load_verify_locations(cafile=CA_FILE)
-        except (OSError, ssl.SSLError):
-            pass                  # isinya bukan sertifikat yang bisa dibaca
-    return ctx
-
-
-def _ssl_pakai_santai():
-    """Catat: jaringan ini menyisipkan sertifikat sendiri (lihat atas)."""
-    global _SSL_SANTAI
-    if _SSL_SANTAI:
-        return
-    _SSL_SANTAI = True
-    urllib.request._opener = None    # opener lama (masih memeriksa) dibuang
-    log("[!] Sertifikat SSL jaringan ini tidak dikenal (biasanya kantor,")
-    log("    sekolah, hotspot, atau antivirus menyisipkan sertifikatnya")
-    log("    sendiri). Program melanjutkan tanpa pemeriksaan sertifikat")
-    log("    supaya pengiriman tetap jalan; koneksi tetap terenkripsi")
-    log("    (HTTPS). Bila ini PC kantor: minta sertifikat akarnya pada")
-    log("    IT, simpan sebagai CA_SERTIFIKAT.pem di folder program, lalu")
-    log("    jalankan ulang - pemeriksaan sertifikat jalan penuh lagi.")
-
-
-def _ssl_gagal_sertifikat(pesan):
-    """Apakah kegagalan ini karena sertifikat SSL tidak bisa diperiksa?"""
-    return ("CERTIFICATE_VERIFY_FAILED" in pesan
-            or "certificate verify failed" in pesan.lower())
-
-
-def unduh_url(url, tujuan, reporthook=None):
-    """Unduh file ke jalur tujuan (pengganti urlretrieve; v1.9).
-
-    Bila sertifikat SSL jaringan ini tidak bisa diperiksa, unduhan
-    diulang sekali tanpa pemeriksaan sertifikat supaya file tetap
-    terunduh.
-    """
-    for ulang in (False, True):
-        try:
-            urllib.request.urlretrieve(url, tujuan, reporthook=reporthook)
-            return
-        except Exception as e:
-            if ulang or not _ssl_gagal_sertifikat(str(e)):
-                raise
-            _ssl_pakai_santai()
-
-
-ssl._create_default_https_context = _ssl_context
-
-
-def local_ip():
-    """Cari IP lokal PC (tanpa benar-benar mengirim paket).
-
-    v1.7.1: cara utama (socket ke 8.8.8.8) butuh rute internet yang
-    sudah siap. Di PC yang internetnya lama terhubungnya, IP lokal
-    sebenarnya sudah ada sejak Wi-Fi/LAN tersambung - jadi bila cara
-    utama gagal, ambil dari daftar kartu jaringan (Wi-Fi/LAN) supaya
-    dashboard tetap bisa dibuka dari HP satu Wi-Fi.
-    """
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
-        s.close()
-        if ip and ip != "127.0.0.1":
-            return ip
-    except Exception:
-        pass
-    try:
-        for alamat in psutil.net_if_addrs().values():
-            for a in alamat:
-                if (a.family == socket.AF_INET and a.address != "127.0.0.1"
-                        and not a.address.startswith("169.254.")):
-                    return a.address
-    except Exception:
-        pass
-    return "127.0.0.1"
-
-
-def write_address_file(ip):
-    """Tulis alamat terbaru ke alamat_ip.txt di folder program."""
-    baris = [
-        "Diperbarui    : " + time.strftime("%Y-%m-%d %H:%M:%S"),
-        "IP Lokal      : " + (ip if ip != "127.0.0.1" else "tidak terhubung ke jaringan"),
-        "Satu Wi-Fi    : " + ("http://%s:%d" % (ip, PORT) if ip != "127.0.0.1" else "-"),
-        "Dari internet : " + (TUNNEL_URL or "belum tersedia / tidak aktif"),
-        "Telegram      : " + telegram_status(),   # v1.8: keadaan sebenarnya
-    ]
-    with open(ADDR_FILE, "w", encoding="utf-8") as f:
-        f.write("\n".join(baris) + "\n")
-
-
-def save_qr(url):
-    try:
-        import qrcode
-        qrcode.make(url).save(QR_FILE)
-    except Exception:
-        pass    # modul qrcode opsional
-
-
-def ps_run(cmd, timeout=4.0):
-    """Jalankan PowerShell, kembalikan stdout atau None (khusus Windows)."""
-    if not IS_WINDOWS:
-        return None
-    try:
-        r = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive",
-             "-ExecutionPolicy", "Bypass", "-Command", cmd],
-            capture_output=True, text=True, timeout=timeout)
-        if r.returncode == 0 and r.stdout and r.stdout.strip():
-            return r.stdout.strip()
-    except Exception:
-        pass
-    return None
-
-
-def ps_json(cmd, timeout=4.0):
-    """Jalankan PowerShell dengan keluaran JSON, kembalikan list/None."""
-    out = ps_run(cmd + " | ConvertTo-Json -Compress", timeout)
-    if not out:
-        return None
-    try:
-        data = json.loads(out)
-    except Exception:
-        return None
-    if isinstance(data, dict):
-        data = [data]
-    return data or None
-
-
-# ==================================================================
-#  TELEGRAM - kirim alamat PC ke bot Telegram Anda
-# ==================================================================
-
-TEMPLATE_TELEGRAM = """\
-# CekPC - pengaturan notifikasi Telegram
-# --------------------------------------
-# token   : token bot Anda dari @BotFather
-# chat_id : angka ID Anda (cara mencarinya ada di PANDUAN.txt)
-# Isi keduanya lalu simpan file ini. Program mengirim alamat PC
-# ke Telegram setiap dinyalakan dan setiap alamat berubah.
-token=
-chat_id=
-"""
-
-
-def _baca_config(path):
-    """Baca file config "kunci=nilai" apa pun format simpanannya.
-
-    v1.8: Notepad bisa menyimpan file sebagai "UTF-8 with BOM" atau
-    "Unicode" (UTF-16). Dulu file begini dibaca sebagai sampah sehingga
-    token & chat_id tidak ketemu - bot Telegram diam total tanpa pesan
-    apa pun, tanpa jejak error. Sekarang BOM UTF-8/UTF-16/UTF-32
-    dikenali dan isinya terbaca benar.
-    """
-    try:
-        with open(path, "rb") as f:
-            mentah = f.read()
-    except OSError:
-        return {}
-    if mentah.startswith(b"\xef\xbb\xbf"):          # UTF-8 with BOM
-        teks = mentah[3:].decode("utf-8", "replace")
-    elif mentah.startswith(b"\xff\xfe\xff\xfe") or mentah.startswith(b"\xff\xfe\x00\x00"):
-        teks = mentah[4:].decode("utf-16-le", "replace")   # UTF-32 LE (jarang)
-    elif mentah.startswith(b"\xff\xfe"):            # UTF-16 LE ("Unicode")
-        teks = mentah[2:].decode("utf-16-le", "replace")
-    elif mentah.startswith(b"\xfe\xff"):            # UTF-16 BE
-        teks = mentah[2:].decode("utf-16-be", "replace")
-    elif mentah.startswith(b"\x00\x00\xfe\xff"):
-        teks = mentah[4:].decode("utf-32-be", "replace")
-    else:
-        try:
-            teks = mentah.decode("utf-8")
-        except UnicodeDecodeError:
-            teks = mentah.decode("latin-1", "replace")     # ANSI
-    hasil = {}
-    for line in teks.splitlines():
-        line = line.strip().lstrip("\ufeff")
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        kunci, _, nilai = line.partition("=")
-        hasil[kunci.strip().lower()] = nilai.strip()
-    return hasil
-
-
-def baca_config_telegram():
-    """Baca config_telegram.txt; buatkan contoh bila belum ada."""
-    if not os.path.isfile(TELEGRAM_FILE):
-        try:
-            with open(TELEGRAM_FILE, "w", encoding="utf-8") as f:
-                f.write(TEMPLATE_TELEGRAM)
-        except OSError:
-            pass
-        return {}
-    return _baca_config(TELEGRAM_FILE)
-
-
-def gabung_telegram(args=None):
-    """Pengaturan Telegram: argumen baris perintah menimpa config file."""
-    cfg = baca_config_telegram()
-    token = (getattr(args, "telegram_token", None) or "").strip() or cfg.get("token", "")
-    chat = (getattr(args, "telegram_chat_id", None) or "").strip() or cfg.get("chat_id", "")
-    return token, chat
-
-
-TEMPLATE_GITHUB = """\
-# CekPC - pengaturan pembaruan dari repo GitHub privat
-# ----------------------------------------------------
-# Repo utama program (gall54p-web/Qw) bersifat privat. Supaya
-# pembaruan otomatis bisa membacanya, isi token di bawah ini.
-#
-# Cara membuat token (gratis, sekali saja):
-#   1. Masuk GitHub -> klik foto profil -> Settings
-#   2. Paling bawah: Developer settings -> Personal access tokens
-#      -> Fine-grained tokens -> Generate new token
-#   3. Repository access : Only select repositories -> gall54p-web/Qw
-#      Permissions       : Contents -> Read-only
-#   4. Salin token (berawalan ghp_) ke barisan di bawah, lalu simpan.
-#
-# Token hanya dikirim ke github.com, tidak ke pihak lain, dan tidak
-# pernah ikut terunggah ke repo. Bila dikosongkan, pembaruan otomatis
-# memakai repo cadangan publik gall54p-web/CPU.
-token=
-"""
-
-
-def baca_config_github():
-    """Baca config_github.txt; buatkan contoh bila belum ada (v1.5)."""
-    if not os.path.isfile(GITHUB_FILE):
-        try:
-            with open(GITHUB_FILE, "w", encoding="utf-8") as f:
-                f.write(TEMPLATE_GITHUB)
-        except OSError:
-            pass
-        return {}
-    hasil = {}
-    token = _baca_config(GITHUB_FILE).get("token", "")
-    if token:
-        hasil["token"] = token
-    return hasil
-
-
-def kirim_telegram(teks):
-    """Kirim pesan ke chat Telegram yang terdaftar. True bila berhasil.
-
-    v1.8: bila masih ada pengiriman yang sedang berjalan, percobaan ini
-    langsung dilewati (False) - tidak pernah menumpuk dan tidak pernah
-    membuat pemanggilnya menunggu lama.
-    """
-    ok = False
-    if TG["on"]:
-        if not TG["kunci"].acquire(blocking=False):
-            return False            # masih ada yang sedang dikirim
-        try:
-            ok = _kirim_telegram(teks)
-        finally:
-            TG["kunci"].release()
-    return ok
-
-
-def _kirim_telegram(teks):
-    """Pengiriman yang sebenarnya (dipanggil kirim_telegram, sudah terkunci).
-
-    v1.9: jaringan yang menyisipkan sertifikat SSL sendiri (kantor,
-    antivirus, hotspot) dulu membuat pengiriman kandas di pesan Python
-    "CERTIFICATE_VERIFY_FAILED" - kini otomatis dicoba ulang tanpa
-    pemeriksaan sertifikat supaya pesan tetap sampai.
-    """
-    data = urlencode({"chat_id": TG["chat"], "text": teks[:4000]}).encode("utf-8")
-    err = ""
-    for ulang in (False, True):     # ulang=True: tanpa pemeriksaan sertifikat
-        langsung = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        sistem = urllib.request.build_opener()      # ikut proxy Windows bila ada
-        daftar = ([sistem, langsung] if TG["pakai_proxy"] else [langsung, sistem])
-        for buka in daftar:
-            try:
-                req = urllib.request.Request(TELEGRAM_API % (TG["token"], "sendMessage"),
-                                             data=data)
-                with buka.open(req, timeout=12) as r:
-                    hasil = json.loads(r.read().decode("utf-8"))
-                if hasil.get("ok"):
-                    # v1.8: ingat jalur yang berhasil (proxy atau langsung)
-                    TG["pakai_proxy"] = (buka is sistem)
-                    TG["err"] = ""
-                    TG["ok_time"] = time.time()
-                    return True
-                err = str(hasil.get("description") or "pesan ditolak Telegram")
-            except Exception as e:
-                err = str(e)
-        if ulang or not _ssl_gagal_sertifikat(err):
-            break                    # bukan soal sertifikat: ulang tak akan menolong
-        _ssl_pakai_santai()          # jaringan paksa sertifikat sendiri: coba lagi
-    TG["err"] = err[:160]
-    if time.time() - TG["err_time"] > 300:   # catat error paling sering tiap 5 menit
-        TG["err_time"] = time.time()
-        log("[!] Gagal mengirim ke Telegram: %s" % err)
-    return False
-
-
-def pesan_alamat(ip):
-    """Susun pesan alamat PC untuk Telegram."""
-    baris = ["[CekPC] " + (platform.node() or "PC")]
-    baris.append("IP lokal      : " + ip)
-    if ip != "127.0.0.1":
-        baris.append("Satu Wi-Fi    : http://%s:%d" % (ip, PORT))
-    baris.append("Dari internet : " + (TUNNEL_URL or "belum tersedia"))
-    return "\n".join(baris)
-
-
-def pesan_mulai(st, ip):
-    """Pesan pertama saat program dinyalakan.
-
-    v1.4: dikirim SEBELUM tunnel siap supaya sampai cepat - alamat
-    internet dikirim lagi lewat telegram_alamat begitu tunnel siap.
-    """
-    baris = ["[CekPC] v%s aktif" % __version__]
-    if st.get("hostname"):
-        baris.append("PC            : %s" % st["hostname"])
-    if st.get("os"):
-        baris.append("Sistem        : %s" % st["os"])
-    baris.append("IP lokal      : " + ip)
-    if ip != "127.0.0.1":
-        baris.append("Satu Wi-Fi    : http://%s:%d" % (ip, PORT))
-    if TUNNEL_URL:
-        baris.append("Dari internet : " + TUNNEL_URL)
-    else:
-        baris.append("Dari internet : menyusul - dikirim lagi begitu siap")
-    return "\n".join(baris)
-
-
-def telegram_alamat(ip):
-    """Catat alamat yang harus sampai ke Telegram (dikirim telegram_loop)."""
-    TG["kirim_ip"], TG["kirim_key"] = ip, (ip, TUNNEL_URL)
-
-
-def muat_ulang_telegram():
-    """v1.8: baca ulang config_telegram.txt begitu isinya berubah.
-
-    Dulu token/chat_id hanya dibaca sekali saat program menyala - bila
-    diisi setelah program jalan, bot tetap diam sampai program di-
-    restart. Sekarang perubahan langsung aktif tanpa restart.
-    """
-    global TG_MTIME
-    if TG["dari_cli"]:
-        return                      # token dari baris perintah menang selamanya
-    try:
-        m = os.stat(TELEGRAM_FILE).st_mtime
-    except OSError:
-        return
-    if m == TG_MTIME:
-        return
-    TG_MTIME = m
-    cfg = baca_config_telegram()
-    token, chat = cfg.get("token", ""), cfg.get("chat_id", "")
-    if not (token and chat):
-        if TG["on"]:
-            TG["on"] = False
-            log("[i] Notifikasi Telegram dimatikan (config_telegram.txt dikosongkan).")
-        return
-    if TG["on"] and (token, chat) == (TG["token"], TG["chat"]):
-        return                      # isinya tidak berubah
-    if not TG["on"]:
-        log("[ok] config_telegram.txt terbaca - notifikasi Telegram aktif (chat %s)." % chat)
-    else:
-        log("[ok] Pengaturan Telegram diperbarui (chat %s)." % chat)
-    TG.update(token=token, chat=chat, on=True, siap=True, last_key=None,
-              mulai_terkirim=False, last_time=0.0, err="", ok_time=0.0)
-
-
-def telegram_kirim_pesanan():
-    """Kirim pesan Telegram yang belum sampai (dipanggil tiap 15 detik).
-
-    v1.7.1: pesan yang gagal (internet belum siap) dicoba lagi tiap 30
-    detik sampai terkirim. v1.8: berjalan di thread sendiri sehingga
-    tidak pernah menghalangi dashboard/statistik.
-    """
-    if not (TG["on"] and TG["siap"]):
-        return
-    ip = TG["kirim_ip"] or local_ip()
-    kunci = TG["kirim_key"] or (ip, TUNNEL_URL)
-    if not TG["mulai_terkirim"]:
-        # pesan pertama "program aktif" (alamat lokal sudah termasuk)
-        if time.time() - TG["last_time"] < 30:
-            return
-        if kirim_telegram(pesan_mulai((MONITOR and MONITOR.state) or {}, ip)):
-            TG["mulai_terkirim"] = True
-            TG["last_key"] = kunci      # alamat di pesan itu sudah cukup
-        TG["last_time"] = time.time()
-        return
-    if kunci != TG["last_key"]:         # alamat berubah -> kabari lagi
-        if time.time() - TG["last_time"] < 30:
-            return
-        if kirim_telegram(pesan_alamat(ip)):
-            TG["last_key"] = kunci      # terkirim: tidak perlu dikirim lagi
-        TG["last_time"] = time.time()
-
-
-def telegram_siaga_kesehatan():
-    """v1.12: kabari bot bila ada komponen PC yang KRITIS.
-
-    Untuk PC yang menyala 24 jam: disk yang mulai rusak, suhu yang
-    menahun, atau jaringan yang putus langsung dikirim ke Telegram.
-    Selama masih kritis, pengingat diulang paling cepat 1 jam sekali
-    (tidak membanjiri chat); saat semua komponen pulih, kabar
-    "kembali sehat" dikirim sekali.
-    """
-    if MONITOR is None:
-        return
-    kh = MONITOR.kesehatan or {}
-    if not kh.get("komponen"):
-        return
-    kritis = [k for k in kh["komponen"] if k["status"] == "crit"]
-    if kritis:
-        if time.time() - TG["sehat_t"] < SEHAT_SEMBUH_JEDA:
-            return
-        baris = ["[CekPC] KESEHATAN PC: KRITIS"]
-        for k in kritis[:6]:
-            teks_k = k["teks"]
-            if k["nama"] == "Suhu":   # v1.12.1: suhu diberi tanda merah
-                teks_k = SUHU_EMOJI["crit"] + " " + teks_k
-            baris.append("  - %s: %s (%s)" % (k["nama"], teks_k,
-                                              k["catatan"] or "-"))
-        baris.append("Segera periksa PC ini.")
-        if kirim_telegram("\n".join(baris)):
-            TG["sehat_t"] = time.time()
-            TG["sehat_pulih"] = False
-    elif (kh.get("status") == "ok" and TG["sehat_t"]
-          and not TG["sehat_pulih"]):
-        if kirim_telegram("[CekPC] Kesehatan PC kembali SEHAT."):
-            TG["sehat_pulih"] = True
-
-
-def telegram_loop():
-    """Thread pengirim Telegram: muat ulang config + kirim sampai terkirim."""
-    while True:
-        try:
-            muat_ulang_telegram()
-            telegram_kirim_pesanan()
-            telegram_siaga_kesehatan()          # v1.12: siaga komponen kritis
-            if MONITOR is not None:
-                MONITOR.laporan_harian()
-        except Exception:
-            pass
-        time.sleep(15)
-
-
-def telegram_status():
-    """Ringkasan keadaan Telegram untuk dashboard & alamat_ip.txt (v1.8)."""
-    if not TG["on"]:
-        return "nonaktif - isi token & chat_id di config_telegram.txt"
-    if TG["err"]:
-        return "aktif - gagal kirim: " + TG["err"]
-    if TG["ok_time"]:
-        return "aktif - terkirim (chat %s)" % TG["chat"]
-    return "aktif - pesan pertama sedang dicoba..."
-
-
-def telegram_test():
-    """Kirim pesan percobaan; untuk memeriksa token dan chat_id."""
-    if not TG["on"]:
-        log("[X] Token / chat_id Telegram belum terisi.")
-        log("    Isi file berikut ini: " + TELEGRAM_FILE)
-        log("    Cara lengkap ada di PANDUAN.txt, bagian TELEGRAM.")
-        return 1
-    log("[i] Mengirim pesan percobaan ke chat %s ..." % TG["chat"])
-    if kirim_telegram("[CekPC] Percobaan kirim berhasil.\n"
-                      "Program siap mengirim alamat PC ke sini."):
-        log("[ok] Terkirim. Cek aplikasi Telegram Anda.")
-        return 0
-    log("[X] Gagal terkirim." + (" Sebab: %s." % TG["err"] if TG["err"] else ""))
-    log("    Periksa token, chat_id, dan koneksi internet, lalu jalankan lagi:")
-    log("    python cek_pc.py --telegram-test")
-    return 1
-
-
-def telegram_dengar(token):
-    """Tunggu pesan masuk ke bot lalu tampilkan chat_id pengirimnya.
-
-    v1.9: jaringan yang menyisipkan sertifikat SSL sendiri tidak lagi
-    menghentikan pendengaran ini (dicoba lagi tanpa pemeriksaan
-    sertifikat).
-    """
-    log("[i] Sekarang kirim pesan apa saja ke bot Anda dari Telegram,")
-    log("    misal tulis: halo")
-    log("    (tekan Ctrl+C untuk berhenti)")
-    offset = 0
-    while True:
-        try:
-            data = urlencode({"offset": offset, "timeout": 25}).encode("utf-8")
-            req = urllib.request.Request(TELEGRAM_API % (token, "getUpdates"), data=data)
-            # dibangun tiap putaran: context SSL ikut mode terbaru (v1.9)
-            buka = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
-            with buka(req, timeout=35) as r:
-                hasil = json.loads(r.read().decode("utf-8"))
-            for u in hasil.get("result") or []:
-                offset = max(offset, u["update_id"] + 1)
-                m = u.get("message") or u.get("channel_post") or {}
-                chat = m.get("chat") or {}
-                if chat.get("id"):
-                    log("")
-                    log("[ok] Pesan diterima dari %s" % (
-                        chat.get("first_name") or chat.get("title")
-                        or chat.get("username") or "-"))
-                    log("    chat_id Anda : %s" % chat["id"])
-                    log("    Tulis angka itu pada baris chat_id di config_telegram.txt")
-                    return 0
-        except KeyboardInterrupt:
-            log("")
-            log("[i] Dihentikan.")
-            return 0
-        except Exception as e:
-            if _ssl_gagal_sertifikat(str(e)):
-                _ssl_pakai_santai()      # coba lagi dengan context SSL terbaru
-            elif getattr(e, "code", None) == 409:
-                # bot yang sama sedang didengarkan proses lain (mis. perintah
-                # --telegram-dengar yang masih berjalan di PC lain/layar lain)
-                log("")
-                log("[X] Bot ini sedang didengarkan proses lain (mis. perintah")
-                log("    --telegram-dengar yang masih berjalan). Hentikan proses")
-                log("    itu dulu, lalu jalankan perintah ini lagi.")
-                return 1
-            else:
-                log("[!] %s (mencoba lagi)" % e)
-                time.sleep(5)
-
-
-# ==================================================================
-#  PEMBARUAN OTOMATIS DARI GITHUB
-# ==================================================================
-
-def url_file(nama):
-    """Alamat file: repo utama (privat) dulu, lalu repo cadangan (publik)."""
-    alamat = [
-        "https://raw.githubusercontent.com/%s/%s/%s/%s"
-        % (REPO_OWNER, REPO_NAME, REPO_BRANCH, nama),
-    ]
-    if REPO_CADANGAN:
-        alamat += [
-            "https://raw.githubusercontent.com/%s/%s/%s/%s"
-            % (REPO_OWNER, REPO_CADANGAN, REPO_BRANCH, nama),
-            "https://cdn.jsdelivr.net/gh/%s/%s@%s/%s"
-            % (REPO_OWNER, REPO_CADANGAN, REPO_BRANCH, nama),
-        ]
-    return alamat
-
-
-def ambil_teks(url, timeout=15.0):
-    headers = {"User-Agent": "CekPC/" + __version__}
-    # v1.5: token hanya untuk github.com - tidak dikirim ke layanan lain
-    if GH["token"] and "githubusercontent.com" in url:
-        headers["Authorization"] = "Bearer " + GH["token"]
-    for ulang in (False, True):    # ulang=True: tanpa pemeriksaan sertifikat
-        req = urllib.request.Request(url, headers=headers)
-        try:
-            buka = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+            url = pola % REPO_OWNER
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "CekPC/1.12.2"})
+            buka = urllib.request.build_opener(
+                urllib.request.ProxyHandler({})).open
             with buka(req, timeout=timeout) as r:
                 return r.read().decode("utf-8")
-        except Exception as e:
-            if isinstance(e, urllib.error.HTTPError) or ulang \
-                    or not _ssl_gagal_sertifikat(str(e)):
-                raise               # 401/404/bukan soal sertifikat: memang gagal
-            _ssl_pakai_santai()     # jaringan paksa sertifikat sendiri: ulang
-
-
-# alamat terakhir yang berhasil dibaca (dipakai --cek-github sebagai info)
-_sumber_terakhir = None
-_hint_privat_sudah = False
-
-
-def _hint_repo_privat():
-    """Ingatkan sekali bahwa repo utama privat dan belum ada token (v1.5)."""
-    global _hint_privat_sudah
-    if _hint_privat_sudah:
-        return
-    _hint_privat_sudah = True
-    log("[i] Repo utama github.com/%s/%s tidak terbaca (privat, token belum diisi)."
-        % (REPO_OWNER, REPO_NAME))
-    log("    Isi token di config_github.txt agar pembaruan diambil dari repo")
-    log("    privat itu - langkahnya ada di PANDUAN.txt bagian REPO PRIVAT.")
-    log("    Sementara ini pembaruan memakai repo cadangan github.com/%s/%s."
-        % (REPO_OWNER, REPO_CADANGAN))
-
-
-def ambil_dari_repo(nama, timeout=15.0):
-    """Baca file dari repo utama; bila gagal, dari repo cadangan."""
-    global _sumber_terakhir
-    for url in url_file(nama):
-        try:
-            isi = ambil_teks(url, timeout)
-        except urllib.error.HTTPError as e:
-            if (e.code in (401, 403, 404) and not GH["token"]
-                    and ("/%s/%s/" % (REPO_OWNER, REPO_NAME)) in url):
-                _hint_repo_privat()     # kemungkinan besar privat tanpa token
-            continue
         except Exception:
             continue
-        _sumber_terakhir = url
-        return isi
     return None
 
 
-def versi_tuple(v):
-    """Ubah '1.10' menjadi (1,10) supaya pembandingan versi benar."""
-    try:
-        angka = re.findall(r"\d+", str(v))
-        return tuple(int(x) for x in angka[:3])
-    except Exception:
-        return (0,)
+def _pasang():
+    """Ambil v1.12.1, terapkan patch v1.12.2, tulis, jalankan ulang."""
+    print("[i] Menyelesaikan pembaruan v1.12.2 ...")
 
+    # 1) Sumber utama: cadangan .lama (v1.12.1) di folder ini
+    skrip = os.path.join(BASE_DIR, "cek_pc.py")
+    kode = None
+    lama = skrip + ".lama"
+    if os.path.isfile(lama):
+        try:
+            with open(lama, encoding="utf-8") as f:
+                kandidat = f.read()
+            if '__version__ = "1.12.1"' in kandidat:
+                kode = kandidat
+                print("[i] Memakai cadangan v1.12.1 dari cek_pc.py.lama")
+        except (OSError, UnicodeDecodeError):
+            pass
 
-def cek_versi_baru():
-    """Baca version.txt di repo; kembalikan nomor versi baru (teks) atau None."""
-    isi = ambil_dari_repo("version.txt")
-    if not isi:
-        return None
-    v = isi.strip()
-    return v if versi_tuple(v) > versi_tuple(__version__) else None
-
-
-def terapkan_pembaruan(v_baru):
-    """Unduh cek_pc.py & cek_pc_b.py terbaru dari repo lalu ganti berkas ini.
-
-    v1.10: isi program dibagi dua berkas agar unduhan pembaruan tetap
-    kecil dan andal. Keduanya diunduh dan diperiksa lebih dulu; tidak
-    ada yang dipasang bila salah satu gagal, supaya pasangan berkas
-    tidak pernah tidak cocok.
-    """
-    kode = ambil_dari_repo("cek_pc.py", timeout=60.0)
-    if not kode:
-        log("[X] Gagal mengunduh cek_pc.py dari GitHub.")
+    # 2) Cadangan: unduh v1.12.1 dari riwayat commit GitHub
+    if kode is None:
+        print("[i] Cadangan .lama tidak ada - mengunduh v1.12.1 dari GitHub...")
+        kode = _unduh_v1121()
+    if kode is None or '__version__ = "1.12.1"' not in kode:
+        print("[X] cek_pc.py v1.12.1 tidak tersedia (cadangan hilang dan")
+        print("    unduhan gagal). Periksa internet lalu jalankan lagi.")
         return False
-    kode_b = ambil_dari_repo("cek_pc_b.py", timeout=60.0)
-    if not kode_b:
-        log("[X] Gagal mengunduh cek_pc_b.py dari GitHub.")
-        return False
-    if _sumber_terakhir:
-        log("[i] Sumber unduhan: " + _sumber_terakhir)
+
+    # 3) Terapkan patch v1.12.2 (pasangan berkas selalu seumur)
+    for lama_str, baru_str in _GANTI_V1122:
+        if kode.count(lama_str) != 1:
+            print("[X] Berkas v1.12.1 tidak cocok dengan patch")
+            print("    (penanda tidak ditemukan). Pembaruan dibatalkan.")
+            return False
+        kode = kode.replace(lama_str, baru_str)
+
+    # 4) Periksa hasil: harus valid dan ber-versi 1.12.2
     try:
-        compile(kode, "cek_pc.py", "exec")        # pastikan tidak rusak
-        compile(kode_b, "cek_pc_b.py", "exec")
+        compile(kode, "cek_pc.py", "exec")
     except SyntaxError as e:
-        log("[X] File di repo tidak valid (%s). Pembaruan dibatalkan." % e)
+        print("[X] Hasil patch tidak valid (%s)." % e)
         return False
-    m = re.search(r'^__version__\s*=\s*["\']([^"\']+)', kode, re.M)
-    if not m or versi_tuple(m.group(1)) <= versi_tuple(__version__):
-        log("[X] File di repo bukan versi lebih baru. Pembaruan dibatalkan.")
+    if '__version__ = "1.12.2"' not in kode:
+        print("[X] Hasil patch bukan v1.12.2 - dibatalkan.")
         return False
-    skrip = os.path.abspath(__file__)
-    skrip_b = os.path.join(BASE_DIR, "cek_pc_b.py")
-    try:
-        shutil.copy2(skrip, skrip + ".lama")          # cadangan versi lama
-        if os.path.isfile(skrip_b):
-            shutil.copy2(skrip_b, skrip_b + ".lama")
-    except OSError:
-        pass
+
+    # 5) Tulis (aman: .baru dulu lalu ganti nama)
     try:
         with open(skrip + ".baru", "w", encoding="utf-8", newline="") as f:
             f.write(kode)
-        with open(skrip_b + ".baru", "w", encoding="utf-8", newline="") as f:
-            f.write(kode_b)
         os.replace(skrip + ".baru", skrip)
-        os.replace(skrip_b + ".baru", skrip_b)
     except OSError as e:
-        log("[X] Gagal menulis file baru: %s" % e)
+        print("[X] Gagal menulis berkas program: %s" % e)
         return False
-    log("[ok] cek_pc.py & cek_pc_b.py diperbarui: v%s -> v%s (cadangan: *.lama)"
-        % (__version__, v_baru))
+
+    print("[ok] Program lengkap v1.12.2 terpasang. Menjalankan ulang...")
     return True
 
 
-def mulai_ulang_otomatis():
-    """Jalankan instance baru (file sudah diperbarui), lalu matikan yang ini."""
-    global TUNNEL_PROC
-    log("[i] Menjalankan ulang program dengan versi baru...")
-    try:
-        if TUNNEL_PROC:
-            TUNNEL_PROC.kill()         # instance baru membuat tunnel sendiri
-    except Exception:
-        pass
-    argumen = [a for a in sys.argv[1:] if a != "--menunggu-restart"]
-    cmd = [sys.executable, os.path.abspath(__file__)] + argumen + ["--menunggu-restart"]
+def _jalankan_ulang():
+    """Jalankan program lengkap dengan argumen yang sama seperti awal."""
+    cmd = [sys.executable, os.path.join(BASE_DIR, "cek_pc.py")] + sys.argv[1:]
     opsi = ({"creationflags": subprocess.CREATE_NO_WINDOW} if IS_WINDOWS
             else {"start_new_session": True})
     try:
-        with open(LOG_FILE, "a", encoding="utf-8") as f:
+        log = os.path.join(BASE_DIR, "cek_pc.log")
+        with open(log, "a", encoding="utf-8") as f:
             subprocess.Popen(cmd, cwd=BASE_DIR, stdin=subprocess.DEVNULL,
                              stdout=f, stderr=subprocess.STDOUT, **opsi)
     except OSError as e:
-        log("[!] Gagal menjalankan ulang: %s" % e)
-        log("    Jalankan MULAI_CEK_PC.bat untuk memakai versi baru.")
+        print("[!] Gagal menjalankan ulang: %s" % e)
+        print("    Jalankan MULAI_CEK_PC.bat untuk memakai versi baru.")
         return
     os._exit(0)
 
 
-def simpan_args(port_berlaku=None):
-    """Ingat argumen awal agar instance latar belakang bisa dinyalakan ulang.
+# ---- data patch v1.12.2 (pasangan berkas selalu seumur) ----
+# Setiap pasangan: (teks lama di v1.12.1, teks baru di v1.12.2).
+# Diterapkan berurutan; setiap penanda harus persis muncul satu kali.
+_GANTI_V1122 = [('  Periksa hubungan ke repo       : python cek_pc.py --cek-github\n'
+  '  Tes kirim pesan Telegram       : python cek_pc.py --telegram-test\n'
+  '\n'
+  'BARU DI VERSI 1.12.1 (suhu berwarna merah-hijau - ringkas tapi detail)',
+  '  Periksa hubungan ke repo       : python cek_pc.py --cek-github\n'
+  '  Tes kirim pesan Telegram       : python cek_pc.py --telegram-test\n'
+  '\n'
+  'BARU DI VERSI 1.12.2 (kartu Kesehatan Komponen tidak pernah hilang lagi)\n'
+  '----------------------------------------------------------------------\n'
+  '  - PENYEBAB "FITUR KESEHATAN TIDAK ADA" DI PC TERTENTU DITEMUKAN.\n'
+  '    Pada sebagian PC (biasanya yang mengunduh pembaruan lewat CDN,\n'
+  '    bukan repo utama), pasangan berkas program bisa tidak seumur:\n'
+  '    cek_pc.py sudah v1.12.1 tapi cek_pc_b.py (yang menggambar\n'
+  '    dashboard) masih versi lama - versi tertera v1.12.1 namun\n'
+  '    kartu Kesehatan Komponen tidak muncul. Bukan salah edisi\n'
+  '    Windows-nya; pasangan berkasnya yang tidak seragam.\n'
+  '  - PEMBARUAN KINI MEMERIKSA PASANGAN BERKAS. Sebelum dipasang,\n'
+  '    cek_pc.py dan cek_pc_b.py dari repo dicek usianya seumur;\n'
+  '    bila tidak (mis. cache CDN masih basi), sumber lain dicoba\n'
+  '    otomatis - dan bila tetap tidak seragam pembaruan ditunda,\n'
+  '    tidak pernah dipasang setengah.\n'
+  '  - PASANGAN SALAH DIPULIHKAN SENDIRI SAAT MENYALA. Setiap kali\n'
+  '    program berjalan, usia cek_pc_b.py dibandingkan dengan\n'
+  '    cek_pc.py; bila lebih tua, pasangan yang benar diunduh ulang\n'
+  '    otomatis - kartu Kesehatan Komponen kembali tanpa pasang\n'
+  '    ulang manual.\n'
+  '  - HALAMAN DASHBOARD MEMUAT ULANG SENDIRI. Tab HP yang terbuka\n'
+  '    sejak lama kini tahu usianya sendiri; begitu program di PC\n'
+  '    diperbarui, halaman menyegarkan dirinya sekali - tidak perlu\n'
+  '    menutup dan membuka tab lagi.\n'
+  '\n'
+  'BARU DI VERSI 1.12.1 (suhu berwarna merah-hijau - ringkas tapi detail)'),
+ ('__version__ = "1.12.1"', '__version__ = "1.12.2"'),
+ ('def url_file(nama):\n'
+  '    """Alamat file: repo utama (privat) dulu, lalu repo cadangan (publik)."""\n'
+  '    alamat = [\n'
+  '        "https://raw.githubusercontent.com/%s/%s/%s/%s"\n'
+  '        % (REPO_OWNER, REPO_NAME, REPO_BRANCH, nama),\n'
+  '    ]\n'
+  '    if REPO_CADANGAN:\n'
+  '        alamat += [\n'
+  '            "https://raw.githubusercontent.com/%s/%s/%s/%s"\n'
+  '            % (REPO_OWNER, REPO_CADANGAN, REPO_BRANCH, nama),\n'
+  '            "https://cdn.jsdelivr.net/gh/%s/%s@%s/%s"\n'
+  '            % (REPO_OWNER, REPO_CADANGAN, REPO_BRANCH, nama),\n'
+  '        ]\n'
+  '    return alamat',
+  'def url_file(nama, segarkan=False):\n'
+  '    """Alamat file: repo utama (privat) dulu, lalu repo cadangan (publik).\n'
+  '\n'
+  '    v1.12.2: segarkan=True menambah penanda unik pada alamat CDN -\n'
+  '    cache CDN per berkas bisa basi (satu berkas segar, berkas lain\n'
+  '    masih versi lama), itulah asal pasangan berkas tidak seumur.\n'
+  '    """\n'
+  '    alamat = [\n'
+  '        "https://raw.githubusercontent.com/%s/%s/%s/%s"\n'
+  '        % (REPO_OWNER, REPO_NAME, REPO_BRANCH, nama),\n'
+  '    ]\n'
+  '    if REPO_CADANGAN:\n'
+  '        alamat += [\n'
+  '            "https://raw.githubusercontent.com/%s/%s/%s/%s"\n'
+  '            % (REPO_OWNER, REPO_CADANGAN, REPO_BRANCH, nama),\n'
+  '            "https://cdn.jsdelivr.net/gh/%s/%s@%s/%s%s"\n'
+  '            % (REPO_OWNER, REPO_CADANGAN, REPO_BRANCH, nama,\n'
+  '               "?segarkan=%d" % int(time.time()) if segarkan else ""),\n'
+  '        ]\n'
+  '    return alamat'),
+ ('def ambil_dari_repo(nama, timeout=15.0):\n'
+  '    """Baca file dari repo utama; bila gagal, dari repo cadangan."""\n'
+  '    global _sumber_terakhir\n'
+  '    for url in url_file(nama):',
+  'def ambil_dari_repo(nama, timeout=15.0, segarkan=False):\n'
+  '    """Baca file dari repo utama; bila gagal, dari repo cadangan."""\n'
+  '    global _sumber_terakhir\n'
+  '    for url in url_file(nama, segarkan):'),
+ ('def versi_tuple(v):\n'
+  '    """Ubah \'1.10\' menjadi (1,10) supaya pembandingan versi benar."""\n'
+  '    try:\n'
+  '        angka = re.findall(r"\\d+", str(v))\n'
+  '        return tuple(int(x) for x in angka[:3])\n'
+  '    except Exception:\n'
+  '        return (0,)',
+  'def versi_tuple(v):\n'
+  '    """Ubah \'1.10\' menjadi (1,10) supaya pembandingan versi benar."""\n'
+  '    try:\n'
+  '        angka = re.findall(r"\\d+", str(v))\n'
+  '        return tuple(int(x) for x in angka[:3])\n'
+  '    except Exception:\n'
+  '        return (0,)\n'
+  '\n'
+  '\n'
+  'def versi_b_dari_kode(kode):\n'
+  '    """v1.12.2: baca penanda usia CEK_PC_B_VERSI dari isi cek_pc_b.py.\n'
+  '\n'
+  '    Berkas cek_pc_b.py sebelum v1.12.2 tidak punya penanda ini,\n'
+  '    sehingga mengembalikan \'\' - dianggap lebih tua dari versi apa\n'
+  '    pun, tepat untuk mendeteksi pasangan berkas tidak seumur.\n'
+  '    """\n'
+  '    m = re.search(r\'^CEK_PC_B_VERSI\\s*=\\s*=["\\\']([^"\\\']+)', kode or "", re.M)\n'
+  '    return m.group(1).strip() if m else ""'),
+ ('    m = re.search(r\'^__version__\\s*=\\s*=["\\\']([^"\\\']+)', kode, re.M)\n'
+  '    if not m or versi_tuple(m.group(1)) <= versi_tuple(__version__):\n'
+  '        log("[X] File di repo bukan versi lebih baru. Pembaruan dibatalkan.")\n'
+  '        return False\n'
+  '    skrip = os.path.abspath(__file__)',
+  '    m = re.search(r\'^__version__\\s*=\\s*=["\\\']([^"\\\']+)', kode, re.M)\n'
+  '    if not m or versi_tuple(m.group(1)) <= versi_tuple(__version__):\n'
+  '        log("[X] File di repo bukan versi lebih baru. Pembaruan dibatalkan.")\n'
+  '        return False\n'
+  '    # v1.12.2: pasangan berkas harus seumur. cek_pc_b.py yang lebih\n'
+  '    # tua dari cek_pc.py (unduhan dari cache CDN yang belum basi)\n'
+  '    # membuat kartu Kesehatan Komponen dan fitur baru lainnya hilang\n'
+  '    # diam-diam - persis kasus "sudah v1.12.1 tapi fitur kesehatan\n'
+  '    # tidak ada" di sebagian PC. Coba sumber segar; bila tetap tidak\n'
+  '    # seumur, pembaruan ditunda - tidak pernah dipasang setengah.\n'
+  '    v_kode = m.group(1)\n'
+  '    if versi_tuple(versi_b_dari_kode(kode_b)) < versi_tuple(v_kode):\n'
+  '        log("[!] cek_pc_b.py terunduh tidak seumur cek_pc.py - cache")\n'
+  '        log("    CDN kemungkinan masih basi. Mencoba sumber yang segar...")\n'
+  '        kode_b = ambil_dari_repo("cek_pc_b.py", timeout=60.0, segarkan=True)\n'
+  '        if not kode_b:\n'
+  '            log("[X] Gagal mengunduh ulang cek_pc_b.py. Pembaruan dibatalkan.")\n'
+  '            return False\n'
+  '        try:\n'
+  '            compile(kode_b, "cek_pc_b.py", "exec")\n'
+  '        except SyntaxError as e:\n'
+  '            log("[X] File di repo tidak valid (%s). Pembaruan dibatalkan." % e)\n'
+  '            return False\n'
+  '        if versi_tuple(versi_b_dari_kode(kode_b)) < versi_tuple(v_kode):\n'
+  '            log("[X] Pasangan berkas masih tidak seumur. Pembaruan ditunda;")\n'
+  '            log("    dicoba lagi nanti. Pasangan lama yang seragam tetap")\n'
+  '            log("    dipakai - tidak ada yang terpasang setengah.")\n'
+  '            return False\n'
+  '    skrip = os.path.abspath(__file__)'),
+ ('def pastikan_cek_pc_b(berkas_b=None):\n'
+  '    """v1.10: unduh cek_pc_b.py bila belum ada - jembatan dari v1.9.\n'
+  '\n'
+  '    Program v1.9 ke bawah hanya mengunduh cek_pc.py saat memperbarui\n'
+  '    dirinya, jadi begitu naik ke v1.10 pasangan berkasnya (cek_pc_b.py)\n'
+  '    belum ada di folder. Berkas itu diunduh sekali saja langsung dari\n'
+  '    GitHub (memakai token config_github.txt bila terisi), diperiksa\n'
+  '    dulu bisa di-compile, baru ditulis dengan aman (tulis .baru lalu\n'
+  '    diganti nama) - jadi pembaruan otomatis dari versi lama tetap\n'
+  '    mulus tanpa pasang ulang manual.\n'
+  '    Kembalikan True bila cek_pc_b.py siap dipakai.\n'
+  '    """\n'
+  '    berkas_b = berkas_b or os.path.join(BASE_DIR, "cek_pc_b.py")\n'
+  '    if os.path.isfile(berkas_b):\n'
+  '        return True\n'
+  '    if not GH["token"]:\n'
+  '        GH["token"] = baca_config_github().get("token", "")\n'
+  '    kode = None\n'
+  '    try:\n'
+  '        kode = ambil_dari_repo("cek_pc_b.py", timeout=60.0)\n'
+  '        if kode:\n'
+  '            compile(kode, "cek_pc_b.py", "exec")     # pastikan utuh\n'
+  '    except Exception as e:\n'
+  '        log("[!] Gagal mengunduh cek_pc_b.py: %s" % e)\n'
+  '        return False\n'
+  '    if not kode:\n'
+  '        log("[!] cek_pc_b.py belum terbaca dari GitHub (internet sedang")\n'
+  '        log("    mati, atau file itu belum ada di repo / token belum")\n'
+  '        log("    terisi di config_github.txt).")\n'
+  '        return False\n'
+  '    try:\n'
+  '        with open(berkas_b + ".baru", "w", encoding="utf-8", newline="") as f:\n'
+  '            f.write(kode)\n'
+  '        os.replace(berkas_b + ".baru", berkas_b)\n'
+  '    except OSError as e:\n'
+  '        log("[!] Gagal menulis cek_pc_b.py: %s" % e)\n'
+  '        return False\n'
+  '    log("[ok] cek_pc_b.py (pasangan program v%s) selesai diunduh." % __version__)\n'
+  '    return True',
+  'def pastikan_cek_pc_b(berkas_b=None, paksa=False):\n'
+  '    """v1.10: unduh cek_pc_b.py bila belum ada - jembatan dari v1.9.\n'
+  '\n'
+  '    Program v1.9 ke bawah hanya mengunduh cek_pc.py saat memperbarui\n'
+  '    dirinya, jadi begitu naik ke v1.10 pasangan berkasnya (cek_pc_b.py)\n'
+  '    belum ada di folder. Berkas itu diunduh sekali saja langsung dari\n'
+  '    GitHub (memakai token config_github.txt bila terisi), diperiksa\n'
+  '    dulu bisa di-compile, baru ditulis dengan aman (tulis .baru lalu\n'
+  '    diganti nama) - jadi pembaruan otomatis dari versi lama tetap\n'
+  '    mulus tanpa pasang ulang manual.\n'
+  '    Kembalikan True bila cek_pc_b.py siap dipakai.\n'
+  '\n'
+  '    v1.12.2: paksa=True mengunduh ulang WALAU berkasnya sudah ada -\n'
+  '    dipakai saat menyala bila pasangan berkas tidak seumur\n'
+  '    (cek_pc_b.py lebih tua dari cek_pc.py), supaya kartu Kesehatan\n'
+  '    Komponen dan fitur baru lainnya tidak hilang diam-diam. Berkas\n'
+  '    lama hanya diganti bila yang terunduh benar-benar seumur /\n'
+  '    lebih baru; kalau tidak, berkas lama tetap dipakai dan akan\n'
+  '    dicoba lagi saat menyala berikutnya.\n'
+  '    """\n'
+  '    berkas_b = berkas_b or os.path.join(BASE_DIR, "cek_pc_b.py")\n'
+  '    if os.path.isfile(berkas_b) and not paksa:\n'
+  '        return True\n'
+  '    sudah_ada = os.path.isfile(berkas_b)\n'
+  '    if not GH["token"]:\n'
+  '        GH["token"] = baca_config_github().get("token", "")\n'
+  '    kode = None\n'
+  '    try:\n'
+  '        # v1.12.2: segarkan=True untuk mode paksa - masalah yang sedang\n'
+  '        # diperbaiki justru cache CDN yang basi, jadi minta salinan segar.\n'
+  '        kode = ambil_dari_repo("cek_pc_b.py", timeout=60.0, segarkan=paksa)\n'
+  '        if kode:\n'
+  '            compile(kode, "cek_pc_b.py", "exec")     # pastikan utuh\n'
+  '    except Exception as e:\n'
+  '        log("[!] Gagal mengunduh cek_pc_b.py: %s" % e)\n'
+  '        return False\n'
+  '    if not kode:\n'
+  '        log("[!] cek_pc_b.py belum terbaca dari GitHub (internet sedang")\n'
+  '        log("    mati, atau file itu belum ada di repo / token belum")\n'
+  '        log("    terisi di config_github.txt).")\n'
+  '        return False\n'
+  '    if paksa and versi_tuple(versi_b_dari_kode(kode)) < versi_tuple(__version__):\n'
+  '        log("[X] cek_pc_b.py dari repo masih lebih tua dari cek_pc.py")\n'
+  '        log("    (v%s). Berkas lama tetap dipakai; dicoba lagi otomatis" % __version__)\n'
+  '        log("    saat program menyala berikutnya.")\n'
+  '        return False\n'
+  '    try:\n'
+  '        if paksa and sudah_ada:\n'
+  '            shutil.copy2(berkas_b, berkas_b + ".lama")   # cadangan dulu\n'
+  '        with open(berkas_b + ".baru", "w", encoding="utf-8", newline="") as f:\n'
+  '            f.write(kode)\n'
+  '        os.replace(berkas_b + ".baru", berkas_b)\n'
+  '    except OSError as e:\n'
+  '        log("[!] Gagal menulis cek_pc_b.py: %s" % e)\n'
+  '        return False\n'
+  '    log("[ok] cek_pc_b.py (pasangan program v%s) %s."\n'
+  '        % (__version__, "diperbarui" if paksa and sudah_ada else "selesai diunduh"))\n'
+  '    return True'),
+ ('_berkas_b = os.path.join(BASE_DIR, "cek_pc_b.py")\n'
+  'if not os.path.isfile(_berkas_b):\n'
+  '    pastikan_cek_pc_b(_berkas_b)      # jembatan v1.9 -> v1.10 (sekali saja)\n'
+  'try:\n'
+  '    with open(_berkas_b, encoding="utf-8") as _f:\n'
+  '        exec(compile(_f.read(), _berkas_b, "exec"))',
+  '_berkas_b = os.path.join(BASE_DIR, "cek_pc_b.py")\n'
+  '# v1.12.2: pastikan pasangan berkas seumur SEBELUM dipakai. cek_pc_b.py\n'
+  '# yang lebih tua (mis. terpasang oleh pembaruan yang kebetulan mengambil\n'
+  '# salinan basi dari cache CDN) membuat kartu Kesehatan Komponen dan\n'
+  '# fitur baru lainnya hilang diam-diam walau versi program sudah terbaru\n'
+  '# - persis kasus "sudah v1.12.1 tapi fitur kesehatan tidak ada" di\n'
+  '# sebagian PC. Pasangan yang benar diunduh ulang sendiri; bila gagal\n'
+  '# (mis. internet mati) berkas lama tetap dipakai supaya dashboard\n'
+  '# tetap hidup, dan dicoba lagi saat menyala berikutnya.\n'
+  'try:\n'
+  '    with open(_berkas_b, encoding="utf-8") as _f:\n'
+  '        _v_b = versi_b_dari_kode(_f.read())\n'
+  '    if versi_tuple(_v_b) < versi_tuple(__version__):\n'
+  '        log("")\n'
+  '        log("[!] Pasangan berkas tidak seumur: cek_pc_b.py di folder ini")\n'
+  '        log("    lebih tua (v%s) dari cek_pc.py (v%s) - fitur baru bisa" % (_v_b or "?", __version__))\n'
+  '        log("    hilang, mis. kartu Kesehatan Komponen. Memperbaiki sendiri...")\n'
+  '        pastikan_cek_pc_b(_berkas_b, paksa=True)\n'
+  '        log("")\n'
+  'except Exception:\n'
+  '    pass            # apa pun hambatannya: jangan sampai program gagal menyala\n'
+  'if not os.path.isfile(_berkas_b):\n'
+  '    pastikan_cek_pc_b(_berkas_b)      # jembatan v1.9 -> v1.10 (sekali saja)\n'
+  'try:\n'
+  '    with open(_berkas_b, encoding="utf-8") as _f:\n'
+  '        exec(compile(_f.read(), _berkas_b, "exec"))')]
 
-    v1.6: bila port dipindah otomatis karena sibuk, yang disimpan adalah
-    port yang benar-benar dipakai - supaya nyalakan ulang tetap konsisten.
-    """
-    a = [x for x in sys.argv[1:] if x != "--menunggu-restart"]
-    if port_berlaku is not None:
-        for i, x in enumerate(a):
-            if x == "--port" and i + 1 < len(a):
-                a[i + 1] = str(port_berlaku)
-            elif x.startswith("--port="):
-                a[i] = "--port=" + str(port_berlaku)
-        if "--port" not in a and not any(x.startswith("--port=") for x in a):
-            a += ["--port", str(port_berlaku)]
-    try:
-        with open(ARGS_FILE, "w", encoding="utf-8") as f:
-            json.dump(a, f)
-    except OSError:
-        pass
 
-
-def baca_args_tersimpan():
-    try:
-        with open(ARGS_FILE, encoding="utf-8") as f:
-            d = json.load(f)
-        return d if isinstance(d, list) else None
-    except (OSError, ValueError):
-        return None
-
-
-def nyalakan_latar_belakang(argumen):
-    """Nyalakan instance server tanpa jendela dengan argumen yang diberikan."""
-    cmd = [sys.executable, os.path.abspath(__file__)] + list(argumen) + ["--menunggu-restart"]
-    opsi = ({"creationflags": subprocess.CREATE_NO_WINDOW} if IS_WINDOWS
-            else {"start_new_session": True})
-    with open(LOG_FILE, "a", encoding="utf-8") as f:
-        subprocess.Popen(cmd, cwd=BASE_DIR, stdin=subprocess.DEVNULL,
-                         stdout=f, stderr=subprocess.STDOUT, **opsi)
-
-
-_sudah_dipasang = None
-
-
-def update_loop():
-    """Cek pembaruan secara berkala; pasang dan jalankan ulang bila ada."""
-    global _sudah_dipasang
-    time.sleep(UPDATE_DELAY)
-    while True:
-        try:
-            v = cek_versi_baru()
-            if v and v != _sudah_dipasang:
-                log("[i] Versi baru di GitHub: v%s. Memasang..." % v)
-                kirim_telegram("[CekPC] Memasang pembaruan v%s dari GitHub..." % v)
-                if terapkan_pembaruan(v):
-                    _sudah_dipasang = v
-                    if LATAR:
-                        mulai_ulang_otomatis()
-                        return
-                    log("[i] Versi baru sudah terpasang. Jalankan ulang program")
-                    log("    (atau MULAI_CEK_PC.bat) untuk memakainya.")
-        except Exception as e:
-            log("[!] Pemeriksaan pembaruan gagal: %s" % e)
-        time.sleep(UPDATE_INTERVAL)
-
-
-def cek_github():
-    """python cek_pc.py --cek-github : periksa hubungan ke repo pembaruan (v1.5)."""
-    log("[i] Memeriksa hubungan ke GitHub...")
-    log("[i] Repo utama    : github.com/%s/%s (%s)"
-        % (REPO_OWNER, REPO_NAME,
-           "token terpasang" if GH["token"] else "TANPA token"))
-    log("[i] Repo cadangan : github.com/%s/%s (publik)"
-        % (REPO_OWNER, REPO_CADANGAN))
-    isi = ambil_dari_repo("version.txt")
-    if not isi:
-        log("[X] Belum ada repo yang terbaca. Periksa koneksi internet PC.")
-        log("    Bila repo utama privat, isi token di config_github.txt")
-        log("    (langkahnya ada di PANDUAN.txt bagian REPO PRIVAT).")
-        return 1
-    v = isi.strip() or "?"
-    utama = bool(_sumber_terakhir
-                 and ("/%s/%s/" % (REPO_OWNER, REPO_NAME)) in _sumber_terakhir)
-    log("[ok] Terbaca dari repo %s: versi terbaru v%s (di PC ini v%s)."
-        % ("utama" if utama else "cadangan", v, __version__))
-    if not utama and not GH["token"]:
-        log("[i] Repo utama tidak terbaca karena privat dan token belum diisi.")
-        log("    Agar pembaruan diambil dari repo privat, isi token di")
-        log("    config_github.txt lalu jalankan lagi perintah ini.")
-    if versi_tuple(v) > versi_tuple(__version__):
-        log("[i] Ada versi baru. Pasang sekarang:  python cek_pc.py --update")
+if __name__ == "__main__":
+    for percobaan in range(1, 6):
+        if _pasang():
+            _jalankan_ulang()
+            break
+        if percobaan < 5:
+            print("[!] Percobaan %d/5 gagal - tunggu 30 detik lalu ulang..."
+                  % percobaan)
+            time.sleep(30)
     else:
-        log("[ok] Program sudah versi terbaru.")
-    return 0
-
-
-def jalankan_update_manual():
-    """python cek_pc.py --update : periksa dan pasang pembaruan sekarang."""
-    log("[i] Memeriksa pembaruan dari github.com/%s/%s (utama) ..."
-        % (REPO_OWNER, REPO_NAME))
-    v = cek_versi_baru()
-    if v:
-        log("[i] Versi baru ditemukan: v%s" % v)
-        if not terapkan_pembaruan(v):
-            return 1
-    else:
-        log("[ok] Program sudah versi terbaru (v%s)." % __version__)
-        return 0
-    if cari_instance():
-        log("[i] Menyalakan ulang program yang berjalan di latar belakang...")
-        stop_background()
-        argumen = baca_args_tersimpan()
-        if argumen:
-            nyalakan_latar_belakang(argumen)
-            log("[ok] Selesai. Versi baru sudah berjalan.")
-        else:
-            log("[i] Jalankan MULAI_CEK_PC.bat untuk memakai versi baru.")
-    else:
-        log("[i] Jalankan MULAI_CEK_PC.bat untuk memakai versi baru.")
-    return 0
-
-
-# ==================================================================
-#  SUHU - LibreHardwareMonitor (web server lokal)
-# ==================================================================
-
-def suhu_dari_lhm(data):
-    """Ambil sensor suhu dari isi data.json milik LibreHardwareMonitor."""
-    hasil = []
-
-    def telusuri(node, hw, urutan):
-        if "HardwareId" in node:
-            hw = node.get("Text") or ""
-            hid = node["HardwareId"]
-            urutan = 0 if "cpu" in hid else (1 if "gpu" in hid else 2)
-        nama = node.get("Text") or "Suhu"
-        # batas/ambang suhu bukan suhu yang sedang terukur
-        bukan_suhu = ("Limit", "Resolution", "Warning", "Critical", "Distance")
-        if node.get("Type") == "Temperature" and not any(k in nama for k in bukan_suhu):
-            # RawValue selalu Celsius; desimalnya bisa koma (Windows bahasa Indonesia)
-            m = re.search(r"-?\d+(?:[.,]\d+)?", node.get("RawValue") or node.get("Value") or "")
-            v = float(m.group(0).replace(",", ".")) if m else 0.0
-            if 0 < v < 125:     # sensor yang tidak tersambung melapor 0 / 127 / minus
-                if nama.startswith(("Temperature", "Composite")):   # nama terlalu umum
-                    nama = "%s %s" % (hw[:20], nama.replace("Temperature", "").strip())
-                hasil.append((urutan, {"label": nama.strip()[:24], "value": round(v, 1)}))
-        for anak in node.get("Children") or []:
-            telusuri(anak, hw, urutan)
-
-    telusuri(data, "", 2)
-    hasil.sort(key=lambda x: x[0])      # CPU dulu, lalu GPU, lalu lainnya
-    return [item for _, item in hasil]
-
-
-def baca_suhu_lhm():
-    """Baca suhu dari LibreHardwareMonitor; kembalikan (daftar, alasan).
-
-    v1.7: alasan menjelaskan mengapa daftar bisa kosong, supaya kotak
-    Suhu di dashboard bisa menampilkan masalah yang sebenarnya:
-      "mati"  - LibreHardwareMonitor / web servernya tidak merespons
-      "sandi" - kata sandi tidak cocok (LHM perlu dinyalakan ulang)
-      "kosong" - terbaca tapi belum ada satu pun sensor suhu
-    """
-    try:
-        atur = {e.get("key"): e.get("value") for e in ET.parse(LHM_CONFIG).getroot().iter("add")}
-    except (OSError, ET.ParseError):
-        atur = {}
-    req = urllib.request.Request(
-        "http://127.0.0.1:%s/data.json" % (atur.get("listenerPort") or LHM_PORT))
-    if atur.get("authenticationEnabled") == "true":
-        # LHM 0.9.6 menyimpan hash sandi di config dan membandingkannya
-        # dengan hash sandi yang dikirim - jadi "sandi"-nya memang persis
-        # nilai yang sedang tertulis di file config itu.
-        kunci = "%s:%s" % (atur.get("authenticationUserName", ""),
-                           atur.get("authenticationPassword", ""))
-        req.add_header("Authorization",
-                       "Basic " + base64.b64encode(kunci.encode("utf-8")).decode("ascii"))
-    try:
-        buka = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
-        with buka(req, timeout=5) as r:
-            data = json.loads(r.read().decode("utf-8-sig"))
-    except urllib.error.HTTPError as e:
-        return [], ("sandi" if e.code == 401 else "mati")
-    except (OSError, ValueError):
-        return [], "mati"
-    hasil = suhu_dari_lhm(data)
-    return (hasil, "") if hasil else ([], "kosong")
-
-
-def port_lhm():
-    """Port web server LHM: LHM_PORT bila bebas (atau dipakai LHM sendiri).
-
-    v1.8: bila port 8085 dipakai program lain, web server sensor tidak
-    bisa menyala dan suhu mati diam-diam. Kini otomatis memakai port
-    bebas berikutnya (8086, 8087, ...) - baca_suhu_lhm membaca port
-    yang tertulis di config, jadi keduanya selalu cocok.
-    """
-    for port in range(LHM_PORT, LHM_PORT + 20):
-        pemegang = pemegang_port(port)
-        if pemegang is not None:
-            milik = False
+        print("")
+        print("[X] Pembaruan belum selesai. Program memakai versi")
+        print("    sebelumnya supaya PC tetap terpantau; coba lagi dengan")
+        print("    menjalankan MULAI_CEK_PC.bat.")
+        skrip = os.path.join(BASE_DIR, "cek_pc.py")
+        if os.path.isfile(skrip + ".lama"):
             try:
-                if (pemegang.name() or "").lower() == "librehardwaremonitor.exe":
-                    # v1.10: "LHM sendiri" hanya yang berjalan dari folder
-                    # program ini. LHM dari folder lain (salinan lama / punya
-                    # sendiri) tetap menahan portnya - instance baru kita
-                    # harus memakai port lain, bukan menabraknya.
-                    try:
-                        milik = os.path.normcase(os.path.abspath(pemegang.exe())) == \
-                            os.path.normcase(os.path.abspath(LHM_EXE))
-                    except (psutil.Error, OSError, ValueError):
-                        milik = False   # jalurnya tak bisa diperiksa: anggap punya orang
-            except psutil.Error:
+                import shutil
+                shutil.copy2(skrip + ".lama", skrip)
+                _jalankan_ulang()
+            except OSError:
                 pass
-            if milik:
-                return port            # dipakai LHM kita sendiri: bukan masalah
-            continue                   # dipakai program/LHM lain: cari port lain
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        try:
-            s.bind(("127.0.0.1", port))
-            return port                # benar-benar bebas
-        except OSError:
-            pass                       # tertahan bekas koneksi lama
-        finally:
-            s.close()
-    return LHM_PORT
-
-
-def atur_lhm():
-    """Nyalakan web server LHM (berkata sandi) dan mulai diam di system tray."""
-    try:
-        akar = ET.parse(LHM_CONFIG).getroot()
-    except (OSError, ET.ParseError):
-        akar = ET.Element("configuration")
-    bagian = akar.find("appSettings")
-    if bagian is None:
-        bagian = ET.SubElement(akar, "appSettings")
-    ada = {e.get("key"): e for e in bagian.findall("add")}
-    lama = {kunci: e.get("value") for kunci, e in ada.items()}
-    sandi = lama.get("authenticationPassword") if lama.get("authenticationUserName") == "cekpc" else ""
-    for kunci, nilai in (
-            ("runWebServerMenuItem", "true"),
-            ("listenerPort", str(port_lhm())),
-            ("authenticationEnabled", "true"),
-            ("authenticationUserName", "cekpc"),
-            ("authenticationPassword", sandi or secrets.token_hex(16)),
-            ("startMinMenuItem", "true"),
-            ("minTrayMenuItem", "true"),
-            ("minCloseMenuItem", "true")):
-        if kunci not in ada:
-            ada[kunci] = ET.SubElement(bagian, "add", key=kunci)
-        ada[kunci].set("value", nilai)
-    # v1.10: folder config bisa belum ada (LHM yang berjalan berasal dari
-    # folder lain; file sensor di folder ini belum diunduh) - dulu di sini
-    # langsung crash FileNotFoundError.
-    os.makedirs(os.path.dirname(LHM_CONFIG) or ".", exist_ok=True)
-    ET.ElementTree(akar).write(LHM_CONFIG, encoding="utf-8", xml_declaration=True)
-
-
-def unduh_lhm(hening=False):
-    """Unduh LibreHardwareMonitor; hening=True tanpa mencetak kegagalan
-    (dipakai untuk mencoba lagi diam-diam saat internet belum siap)."""
-    if not hening:
-        log("[i] Mengunduh LibreHardwareMonitor (gratis, sekali saja)...")
-    arsip = LHM_DIR + ".zip"
-    try:
-        unduh_url(LHM_URL, arsip)          # v1.9: tahan sertifikat tak dikenal
-        with open(arsip, "rb") as f:
-            # file ini nanti dijalankan sebagai administrator: pastikan asli
-            if hashlib.sha256(f.read()).hexdigest() != LHM_SHA256:
-                raise ValueError("sidik jari (SHA-256) file tidak cocok")
-        with zipfile.ZipFile(arsip) as z:
-            z.extractall(LHM_DIR)
-        return True
-    except Exception as e:
-        if not hening:
-            log("[X] Gagal menyiapkan sensor suhu: %s" % e)
-        return False
-    finally:
-        if os.path.isfile(arsip):
-            os.remove(arsip)
-
-
-def lhm_proses():
-    """Proses LibreHardwareMonitor yang sedang berjalan (atau None)."""
-    for p in psutil.process_iter(["name"]):
-        try:
-            if (p.info.get("name") or "").lower() == "librehardwaremonitor.exe":
-                return p
-        except Exception:
-            continue
-    return None
-
-
-def lhm_berjalan():
-    return lhm_proses() is not None
-
-
-def dotnet_release():
-    """Angka "Release" .NET Framework 4.x dari registry Windows, atau None.
-
-    Dipakai untuk mengetahui lebih dulu apakah LibreHardwareMonitor 0.9.6
-    (butuh .NET 4.7.2) bisa berjalan. Di Windows 10 lama yang belum pernah
-    di-update, .NET yang terpasang masih lebih tua sehingga LHM gagal
-    menyala diam-diam - inilah penyebab suhu mati yang paling umum.
-    None berarti tidak terbaca: jangan menghalangi, biarkan LHM mencoba.
-
-    v1.7.1: dibaca langsung dari registry lewat modul winreg - instan
-    dan pasti terbaca. (v1.7 memakai PowerShell; pada Windows 10 yang
-    baru menyala PowerShell sering sekali lambat, lebih dari batas
-    waktu 4 detik, sehingga pemeriksaan ini sering tidak memberi
-    jawaban dan penyebab suhu mati tidak ketahuan.)
-    """
-    if not IS_WINDOWS:
-        return None
-    try:
-        import winreg
-        k = winreg.OpenKey(
-            winreg.HKEY_LOCAL_MACHINE,
-            r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full",
-            0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
-        try:
-            nilai, _ = winreg.QueryValueEx(k, "Release")
-            return int(nilai)
-        finally:
-            k.Close()
-    except (ImportError, OSError, ValueError, TypeError):
-        pass
-    # cadangan: cara lama lewat PowerShell (PC tanpa modul winreg)
-    out = ps_run("(Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\NET Framework"
-                 " Setup\\NDP\\v4\\Full' -Name Release -ErrorAction SilentlyContinue)"
-                 ".Release", 4.0)
-    try:
-        return int(out.strip())
-    except (AttributeError, ValueError, TypeError):
-        return None
-
-
-def _restart_lhm(proses):
-    """Hentikan LibreHardwareMonitor yang salah atur, lalu nyalakan ulang.
-
-    v1.8: LHM yang dinyalakan lewat jendela izin Windows berjalan sebagai
-    administrator sehingga TIDAK BISA dihentikan dari program ini. Dulu
-    begitu itu terjadi suhu mati sampai program di-restart. Sekarang
-    pengaturan tetap diperbaiki dan LHM tetap dijalankan ulang (instance
-    baru memakai pengaturan yang benar); bila perlu menutup yang lama,
-    catatannya ada di kotak Suhu dashboard.
-    """
-    log("[i] Menyalakan ulang LibreHardwareMonitor dengan pengaturan yang benar...")
-    berhenti = False
-    try:
-        proses.terminate()
-        proses.wait(timeout=8)
-        berhenti = True
-    except Exception:
-        try:
-            proses.kill()
-            proses.wait(timeout=8)
-            berhenti = True
-        except Exception:
-            berhenti = False
-    atur_lhm()
-    if not berhenti:
-        log("[!] LibreHardwareMonitor yang lama tidak bisa dihentikan otomatis")
-        log("    (ia berjalan sebagai administrator). Bila suhu belum juga")
-        log("    terbaca: klik panah di pojok kanan bawah layar, klik kanan")
-        log("    ikon LibreHardwareMonitor, pilih Exit, lalu jalankan")
-        log("    MULAI_CEK_PC.bat lagi.")
-    log("[i] Klik YES pada jendela izin Windows bila muncul.")
-    try:
-        os.startfile(LHM_EXE)       # Windows akan meminta izin administrator
-        return True
-    except OSError as e:
-        log("[!] Sensor suhu tidak dijalankan: %s" % e)
-        return False
-
-
-def _siapkan_berkas_lhm(otomatis):
-    """v1.10: pastikan .NET cukup & file sensor sudah ada di folder program.
-
-    Dipakai dua jalur setup_suhu: sebelum menyalakan sensor yang baru,
-    maupun sebelum menjalankan ulang LHM yang sedang berjalan. (Dulu
-    jalur kedua tidak memeriksa file sama sekali - bila LHM yang berjalan
-    berasal dari folder lain, atur_lhm lalu menulis config ke folder yang
-    belum ada dan program mati dengan FileNotFoundError.)
-    """
-    global SUHU_SEBAB, _DOTNET_SUDAH
-    rel = dotnet_release()
-    if rel is not None and rel < DOTNET_MIN:
-        SUHU_SEBAB = "dotnet"
-        if not _DOTNET_SUDAH:    # v1.8: pesan & halaman unduh cukup sekali
-            _DOTNET_SUDAH = True
-            log("[X] Sensor suhu butuh .NET Framework 4.7.2 atau lebih baru;")
-            log("    yang terpasang di Windows ini lebih lama (Release=%s)." % rel)
-            log("    Pasang gratis dari:")
-            log("    " + DOTNET_HALAMAN)
-            if not otomatis:     # jalankan manual: buka halamannya sekalian
-                try:
-                    os.startfile(DOTNET_HALAMAN)
-                except OSError:
-                    pass
-            log("    (pilih \"Runtime\" lalu jalankan filenya), setelah itu")
-            log("    jalankan MULAI_CEK_PC.bat lagi.")
-        return False
-    if not os.path.isfile(LHM_EXE) and not unduh_lhm(hening=otomatis):
-        SUHU_SEBAB = "unduh"
-        return False
-    return True
-
-
-def setup_suhu(otomatis=False, hanya_siapkan=False):
-    """Pasang (sekali) dan jalankan LibreHardwareMonitor.
-
-    v1.7: kini memeriksa dulu .NET Framework, dan bila LibreHardwareMonitor
-    memang sudah berjalan ia tidak langsung menyerah - web servernya
-    diperiksa dan bila perlu LHM dinyalakan ulang dengan pengaturan benar.
-    v1.7.1: hanya_siapkan=True hanya memastikan file sensor siap
-    (terunduh + teratur) TANPA menjalankannya - dipakai untuk mencoba
-    unduhan berkali-kali saat internet PC baru menyala lama, tanpa
-    memunculkan jendela izin Windows.
-    v1.10: LHM yang berjalan bisa berasal dari folder lain (program
-    dipindah / salinan sendiri) - filenya di folder ini disiapkan dulu
-    sebelum restart, dan mode hanya_siapkan tidak lagi menganggap file
-    "sudah ada" hanya karena ada LHM yang sedang berjalan.
-    Kembalikan True bila sensor suhu berpeluang terbaca.
-    """
-    global SUHU_SEBAB
-    if otomatis and not hanya_siapkan:
-        log("[i] Suhu masih kosong - mencoba menyalakan sensor otomatis...")
-    if not IS_WINDOWS:
-        if not hanya_siapkan:
-            log("[i] Langkah ini hanya untuk Windows.")
-        return False
-    proses = lhm_proses()
-    if proses:
-        hasil, alasan = baca_suhu_lhm()
-        if hasil or alasan == "kosong":
-            if not hanya_siapkan:
-                log("[i] LibreHardwareMonitor sudah berjalan.")
-            SUHU_SEBAB = "" if hasil else alasan
-            return True
-        if hanya_siapkan:
-            # v1.10: LHM yang berjalan bisa berasal dari folder lain -
-            # jangan anggap file di folder ini sudah ada (dulu mode ini
-            # menganggap "sudah terpasang" sehingga unduhan ulang di
-            # temp_loop tidak pernah berjalan).
-            if os.path.isfile(LHM_EXE):
-                return True
-            if not _siapkan_berkas_lhm(otomatis):
-                return False
-            atur_lhm()
-            SUHU_SEBAB = ""    # file siap; menyalakannya menyusul
-            return True
-        log("[i] LibreHardwareMonitor berjalan tapi suhu tidak terbaca (%s)." % alasan)
-        if not _siapkan_berkas_lhm(otomatis):   # v1.10: siapkan file dulu
-            return False
-        if _restart_lhm(proses):
-            SUHU_SEBAB = ""
-            return True
-        SUHU_SEBAB = "restart"  # v1.8: gagal total dijalankan ulang
-        return False
-    if not _siapkan_berkas_lhm(otomatis):
-        return False
-    atur_lhm()
-    if hanya_siapkan:
-        SUHU_SEBAB = ""     # file siap; menjalankannya menyusul (jendela izin)
-        return True
-    log("[i] Klik YES pada jendela izin Windows.")
-    log("    Jika ditanya memasang PawnIO, klik OK (driver gratis pembaca suhu CPU).")
-    try:
-        os.startfile(LHM_EXE)       # Windows akan meminta izin administrator
-        SUHU_SEBAB = ""
-        return True
-    except OSError as e:
-        log("[!] Sensor suhu tidak dijalankan: %s" % e)
-        SUHU_SEBAB = "start"
-        return False
-
-
-# ==================================================================
-#  ANALISA 24 JAM - aplikasi apa yang paling memberatkan PC
-# ==================================================================
-
-def fmt_size(b):
-    """Ukuran byte menjadi teks ringkas, mis. 1.5 KB / 2.0 GB."""
-    b = float(b or 0)
-    for satuan in ("B", "KB", "MB", "GB"):
-        if b < 1024 or satuan == "GB":
-            return ("%.0f %s" % (b, satuan)) if satuan == "B" \
-                else ("%.1f %s" % (b, satuan))
-        b /= 1024.0
-
-
-def analisa_baru():
-    """Struktur data analisa yang kosong."""
-    return {"diperbarui": 0.0, "lapor_hari": "", "bucket": {}}
-
-
-def analisa_buka():
-    """Muat analisa_proses.json; mulai dari kosong bila rusak / tidak ada."""
-    try:
-        with open(ANALISA_FILE, encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, dict) and isinstance(data.get("bucket"), dict):
-            data.setdefault("diperbarui", 0.0)
-            data.setdefault("lapor_hari", "")
-            return data
-    except (OSError, ValueError):
-        pass
-    return analisa_baru()
-
-
-def analisa_catat(data, agregat, now):
-    """Tambah satu sampel pemakaian (agregat per nama aplikasi)."""
-    jam = int(now // 3600)                    # satu bucket per jam
-    bucket = data["bucket"].setdefault(str(jam), {})
-    for nama, d in agregat.items():
-        cpu, mem = d["cpu"], d["mem"]
-        b = bucket.get(nama)
-        if b is None:
-            bucket[nama] = [cpu, cpu, mem, mem, 1]     # jumlah, puncak, n
-        else:
-            b[0] += cpu
-            b[1] = max(b[1], cpu)
-            b[2] += mem
-            b[3] = max(b[3], mem)
-            b[4] += 1
-    data["diperbarui"] = now
-
-
-def analisa_bersihkan(data, now):
-    """Buang bucket yang lebih tua dari jendela 24 jam."""
-    batas = int((now - ANALISA_JENDELA) // 3600)
-    for k in [k for k in data["bucket"] if int(k) < batas]:
-        del data["bucket"][k]
-
-
-def analisa_ringkas(data, now):
-    """Ringkasan 24 jam: aplikasi terberat menurut CPU dan RAM."""
-    jumlah = {}      # nama -> [cpu_jumlah, cpu_puncak, n_sampel]
-    memori = {}      # nama -> [mem_jumlah, mem_puncak]
-    aktif = {}       # nama -> berapa jam tercatat
-    for bucket in data["bucket"].values():
-        for nama, b in bucket.items():
-            t = jumlah.setdefault(nama, [0.0, 0.0, 0])
-            t[0] += b[0]; t[1] = max(t[1], b[1]); t[2] += b[4]
-            m = memori.setdefault(nama, [0.0, 0])
-            m[0] += b[2]; m[1] = max(m[1], b[3])
-            aktif[nama] = aktif.get(nama, 0) + 1
-
-    def rata_cpu(nama):
-        t = jumlah[nama]
-        return t[0] / t[2] if t[2] else 0.0
-
-    def rata_mem(nama):
-        n = jumlah[nama][2]
-        return memori[nama][0] / n if n else 0.0
-
-    cpu_top = sorted(jumlah, key=rata_cpu, reverse=True)[:10]
-    mem_top = sorted(memori, key=rata_mem, reverse=True)[:10]
-    return {
-        "jam": len(data["bucket"]),
-        "cpu": [{"name": n, "avg": round(rata_cpu(n), 1),
-                 "puncak": round(jumlah[n][1], 1), "aktif": aktif[n]}
-                for n in cpu_top],
-        "ram": [{"name": n, "avg": round(rata_mem(n)),
-                 "puncak": memori[n][1], "aktif": aktif[n]}
-                for n in mem_top],
-    }
-
-
-def analisa_teks(ringkas, hostname):
-    """Susun teks laporan 24 jam (untuk Telegram dan laporan_24jam.txt)."""
-    baris = ["[CekPC] Laporan 24 jam - %s" % (hostname or "PC"),
-             "data %d jam terakhir" % ringkas.get("jam", 0), "",
-             "Paling memberatkan CPU:"]
-    if ringkas["cpu"]:
-        for i, r in enumerate(ringkas["cpu"][:5], 1):
-            baris.append("  %d. %s - rata %s%%, puncak %s%% (%d jam aktif)"
-                         % (i, r["name"], r["avg"], r["puncak"], r["aktif"]))
-    else:
-        baris.append("  (data belum cukup)")
-    baris += ["", "Paling banyak memakai RAM:"]
-    if ringkas["ram"]:
-        for i, r in enumerate(ringkas["ram"][:5], 1):
-            baris.append("  %d. %s - rata %s, puncak %s"
-                         % (i, r["name"], fmt_size(r["avg"]),
-                            fmt_size(r["puncak"])))
-    else:
-        baris.append("  (data belum cukup)")
-    return "\n".join(baris)
-
-
-# ==================================================================
-#  KESEHATAN PC - satu kesimpulan untuk semua komponen (v1.12)
-# ==================================================================
-# PC yang menyala 24 jam perlu dipantau KOMPONENnya, bukan hanya beban
-# CPU/RAM: disk yang mulai rusak (SMART), suhu yang menahun tinggi,
-# baterai yang sekarat, GPU bermasalah, sampai jaringan yang putus
-# tanpa terasa. Bagian ini merangkum status tiap komponen menjadi
-# SEHAT / WASPADA / KRITIS (titik hijau / kuning / merah di kartu
-# "Kesehatan Komponen" dashboard), plus siaga Telegram bila ada yang
-# kritis. Pembacaan yang lambat (disk fisik, GPU, internet) berjalan
-# di thread kesehatan_loop, bukan di jalur statistik, sehingga
-# dashboard tetap segar tiap 2 detik seperti biasa.
-
-
-# v1.12.1: ambang warna suhu untuk tampilan - hijau (normal) di bawah
-# 70 derajat, oranye (mulai panas) 70-85, merah (kepanasan) di atas 85.
-SUHU_NORMAL = 70.0
-SUHU_PANAS = 85.0
-SUHU_EMOJI = {"ok": "\U0001F7E2",     # bulatan hijau
-              "warn": "\U0001F7E0",   # bulatan oranye
-              "crit": "\U0001F534",   # bulatan merah
-              "na": "\u26aa"}         # bulatan putih
-
-
-def suhu_level(v):
-    """Level warna suhu (v1.12.1): ok hijau / warn oranye / crit merah."""
-    if v is None:
-        return "na"
-    if v >= SUHU_PANAS:
-        return "crit"
-    if v >= SUHU_NORMAL:
-        return "warn"
-    return "ok"
-
-
-def suhu_baris(temps, maks=4):
-    """Deretan suhu ringkas + berwarna untuk Telegram (v1.12.1).
-
-    Tiap sensor ditulis "penanda-warna nama suhu", dipisah koma -
-    sesingkat mungkin tapi tetap detail: sekali baca langsung ketahuan
-    sensor mana yang panas. Kosong bila belum ada sensor terbaca.
-    """
-    if not temps:
-        return ""
-    potongan = []
-    for t in temps[:maks]:
-        v = t.get("value")
-        if v is None:
-            continue
-        potongan.append("%s %s %.0f\u00b0C"
-                        % (SUHU_EMOJI[suhu_level(v)],
-                           (t.get("label") or "suhu")[:16], v))
-    return ", ".join(potongan)
-
-
-def kesehatan_kosong():
-    """Struktur kesehatan sebelum data pertama terkumpul."""
-    return {"ts": 0.0, "status": "na", "ringkas": "",
-            "komponen": [], "catatan": "mengumpulkan data kesehatan..."}
-
-
-def _ambang(nilai, waspada, kritis):
-    """Status ok/warn/crit dari sebuah angka; na bila tak terbaca."""
-    if nilai is None:
-        return "na"
-    if nilai >= kritis:
-        return "crit"
-    if nilai >= waspada:
-        return "warn"
-    return "ok"
-
-
-def _status_terburuk(daftar):
-    """Status terburuk dari daftar status (na tidak ikut menurunkan)."""
-    if "crit" in daftar:
-        return "crit"
-    if "warn" in daftar:
-        return "warn"
-    if "ok" in daftar:
-        return "ok"
-    return "na"
-
-
-def internet_ada(timeout=3.0):
-    """Cek sambungan internet: buka TCP ke DNS Google tanpa mengirim
-    data (tanpa SSL, jadi jaringan kantor yang mengganti sertifikat
-    pun tidak menghalangi)."""
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(timeout)
-        s.connect(("8.8.8.8", 53))
-        s.close()
-        return True
-    except Exception:
-        return False
-
-
-def sehat_disk_fisik():
-    """Kesehatan disk fisik (SMART) lewat PowerShell - Windows saja.
-
-    Get-PhysicalDisk memberi status Healthy / Warning / Unhealthy per
-    disk. PC lama yang tidak punya cmdlet ini (atau bukan Windows)
-    menghasilkan None sehingga komponennya tampil "tidak terbaca",
-    bukan salah lapor.
-    """
-    if not IS_WINDOWS:
-        return None
-    data = ps_json("Get-PhysicalDisk | Select-Object FriendlyName, MediaType, HealthStatus", 6.0)
-    if not data:
-        return None
-    hasil = []
-    for d in data:
-        raw = str(d.get("HealthStatus") or "").lower()
-        if "unhealthy" in raw or "error" in raw or "fail" in raw:
-            status, teks = "crit", "rusak"
-        elif "warning" in raw or "pred" in raw:
-            status, teks = "warn", "waspada"
-        elif "healthy" in raw or raw == "ok":
-            status, teks = "ok", "sehat"
-        else:
-            status, teks = "na", str(d.get("HealthStatus") or "?")
-        hasil.append({"nama": str(d.get("FriendlyName") or "disk")[:28],
-                      "media": str(d.get("MediaType") or "-")[:8],
-                      "status": status, "teks": teks})
-    return hasil or None
-
-
-def sehat_gpu():
-    """Status GPU lewat PowerShell (Windows saja)."""
-    if not IS_WINDOWS:
-        return None
-    data = ps_json("Get-CimInstance Win32_VideoController | Select-Object Name, Status", 5.0)
-    if not data:
-        return None
-    hasil = []
-    for d in data:
-        raw = str(d.get("Status") or "").lower()
-        if raw == "ok":
-            status = "ok"
-        elif "error" in raw:
-            status = "crit"
-        elif "degraded" in raw:
-            status = "warn"
-        else:
-            status = "na"
-        hasil.append({"nama": str(d.get("Name") or "GPU")[:40], "status": status})
-    return hasil or None
-
-
-def sehat_baterai():
-    """Keadaan baterai lewat psutil; None bila PC tidak punya baterai."""
-    fn = getattr(psutil, "sensors_battery", None)
-    if not fn:
-        return None
-    try:
-        b = fn()
-    except Exception:
-        return None
-    if b is None or b.percent is None:
-        return None
-    return {"percent": float(b.percent), "plugged": bool(b.power_plugged)}
-
-
-def susun_kesehatan(st):
-    """Satu putaran pemeriksaan seluruh komponen PC (v1.12).
-
-    Data ringan (CPU/RAM/suhu/disk/uptime) diambil dari snapshot
-    Monitor; data yang lambat (kesehatan disk fisik, GPU, internet)
-    dibaca langsung di sini. Dipanggil kesehatan_loop di thread
-    sendiri, jadi dashboard tidak pernah tersendat.
-    """
-    komponen = []
-
-    def tambah(nama, status, teks, catatan=""):
-        komponen.append({"nama": nama, "status": status, "teks": teks,
-                         "catatan": (catatan or "")[:140]})
-
-    # CPU - beban saat ini
-    cpu = st.get("cpu") or {}
-    cpu_pct = cpu.get("percent")
-    fr = cpu.get("freq_mhz")
-    tambah("CPU", _ambang(cpu_pct, 85, 95),
-           "-" if cpu_pct is None else "%.0f%%" % cpu_pct,
-           (st.get("cpu_name") or "")
-           + ("" if not fr else " - %.2f GHz" % (fr / 1000.0)))
-
-    # RAM - kepenuhan memori
-    ram = st.get("ram") or {}
-    tambah("RAM", _ambang(ram.get("percent"), 80, 92),
-           "-" if ram.get("percent") is None else "%.0f%%" % ram["percent"],
-           "%s / %s - swap %.0f%%" % (fmt_size(ram.get("used")),
-                                      fmt_size(ram.get("total")),
-                                      ram.get("swap_percent") or 0.0))
-
-    # Penyimpanan - partisi yang paling penuh
-    disks = st.get("disks") or []
-    if disks:
-        penuh = max(disks, key=lambda d: d.get("percent") or 0)
-        rincian = ", ".join("%s %.0f%%" % (d.get("device", "?"),
-                                           d.get("percent") or 0)
-                            for d in disks[:4])
-        tambah("Penyimpanan", _ambang(penuh.get("percent"), 85, 95),
-               "%.0f%%" % (penuh.get("percent") or 0), rincian)
-    else:
-        tambah("Penyimpanan", "na", "-", "belum terbaca")
-
-    # Disk fisik - kesehatan SMART dari Windows
-    fisik = sehat_disk_fisik()
-    if fisik:
-        worst = _status_terburuk([f["status"] for f in fisik])
-        tambah("Disk Fisik", worst,
-               {"ok": "sehat", "warn": "perhatian",
-                "crit": "rusak"}.get(worst, "-"),
-               "; ".join("%s (%s): %s" % (f["nama"], f["media"], f["teks"])
-                         for f in fisik[:3]))
-    else:
-        tambah("Disk Fisik", "na", "-", "status SMART tidak terbaca")
-
-    # Suhu - sensor terpanas
-    temps = st.get("temps") or []
-    if temps:
-        panas = max(temps, key=lambda t: t.get("value") or 0)
-        v = panas.get("value")
-        tambah("Suhu", _ambang(v, SUHU_NORMAL, SUHU_PANAS),
-               "-" if v is None else "%.0f\u00b0C" % v,
-               "terpanas: %s" % (panas.get("label") or "-"))
-    else:
-        tambah("Suhu", "na", "-",
-               (st.get("temps_note") or "sensor belum terbaca")[:140])
-
-    # GPU
-    gpu = sehat_gpu()
-    if gpu:
-        worst = _status_terburuk([g["status"] for g in gpu])
-        tambah("GPU", worst,
-               {"ok": "sehat", "warn": "perhatian",
-                "crit": "masalah"}.get(worst, "-"),
-               "; ".join(g["nama"] for g in gpu[:2]))
-    else:
-        tambah("GPU", "na", "-", "tidak terbaca")
-
-    # Baterai
-    bat = sehat_baterai()
-    if bat:
-        if bat["plugged"] or bat["percent"] >= 30:
-            status = "ok"
-        elif bat["percent"] >= 15:
-            status = "warn"
-        else:
-            status = "crit"
-        tambah("Baterai", status,
-               "%.0f%%%s" % (bat["percent"],
-                             " (diisi)" if bat["plugged"] else ""),
-               "cadangan bila listrik padam")
-    else:
-        tambah("Baterai", "na", "-", "PC desktop - tanpa baterai")
-
-    # Jaringan - IP lokal + sambungan internet
-    ip = (st.get("net") or {}).get("ip")
-    if ip and ip != "127.0.0.1":
-        if internet_ada():
-            tambah("Jaringan", "ok", "tersambung",
-                   "IP %s - internet OK" % ip)
-        else:
-            tambah("Jaringan", "warn", "lokal saja",
-                   "IP %s - internet tidak terjangkau (notif tertunda)" % ip)
-    else:
-        tambah("Jaringan", "crit", "putus", "tidak ada IP lokal")
-
-    # Sistem - lama menyala tanpa henti
-    up = st.get("uptime")
-    if up:
-        hari, jam = int(up // 86400), int(up % 86400 // 3600)
-        catatan = "menyala %d hari %d jam tanpa henti" % (hari, jam)
-        if up >= 30 * 86400:
-            catatan += " - sudah lama; restart berkala menyegarkan Windows"
-        tambah("Sistem", "ok",
-               ("%d hari" % hari) if hari else ("%d jam" % jam), catatan)
-    else:
-        tambah("Sistem", "na", "-", "lama menyala tidak terbaca")
-
-    kritis = [k["nama"] for k in komponen if k["status"] == "crit"]
-    waspada = [k["nama"] for k in komponen if k["status"] == "warn"]
-    if kritis:
-        ringkas = "kritis: " + ", ".join(kritis)
-    elif waspada:
-        ringkas = "waspada: " + ", ".join(waspada)
-    else:
-        ringkas = "semua komponen sehat"
-    return {"ts": time.time(), "status": _status_terburuk(
-                [k["status"] for k in komponen]),
-            "ringkas": ringkas[:160], "komponen": komponen, "catatan": ""}
-
-
-# ==================================================================
-#  MONITOR - thread pengumpul data PC
-# ==================================================================
-
-class Monitor(threading.Thread):
-
-    def __init__(self):
-        super().__init__(daemon=True)
-        self.lock = threading.Lock()
-        self.state = {}
-        self.kesehatan = kesehatan_kosong()   # v1.12: status seluruh komponen
-        self.hostname = platform.node() or "PC"
-        self.os_name = "%s %s (%s)" % (platform.system(), platform.release(), platform.machine())
-        self.cpu_name = ""
-        self.ip = local_ip()
-        self._addr_key = None
-        # v1.5: ukuran penampung riwayat. Dulu hist_cpu/hist_ram memakai
-        # len(self.hist_t) yang saat itu masih 0, sehingga maxlen-nya 0 dan
-        # SEMUA data CPU/RAM terbuang - itulah sebabnya grafik tidak pernah
-        # menggambar. Sekarang ketiganya memakai ukuran yang sama dan benar.
-        _maks_titik = int(HISTORY_SECONDS / HISTORY_INTERVAL) + 2
-        self.hist_t = deque(maxlen=_maks_titik)
-        self.hist_cpu = deque(maxlen=_maks_titik)
-        self.hist_ram = deque(maxlen=_maks_titik)
-        # v1.7: grafik 24 jam - titik per menit (rata-rata sampel 5 detik)
-        _maks_menit = HISTORY24_MINUTES + 2
-        self.hist_t24 = deque(maxlen=_maks_menit)
-        self.hist_cpu24 = deque(maxlen=_maks_menit)
-        self.hist_ram24 = deque(maxlen=_maks_menit)
-        self._m_id = None          # menit (epoch // 60) yang sedang diakumulasi
-        self._m_sum_cpu = 0.0
-        self._m_sum_ram = 0.0
-        self._m_cnt = 0
-        self._last_disk = 0.0
-        self._last_hist = 0.0
-        self._net_prev = psutil.net_io_counters()
-        self._net_t = time.time()
-        self._disks = []
-        self._temps = []
-        self._temps_note = ""
-        # v1.3: data analisa 24 jam (dimuat dari file agar tak hilang saat restart)
-        self.analisa = analisa_buka()
-        analisa_bersihkan(self.analisa, time.time())
-        self._analisa_simpan_t = time.time()
-        self._agregat_proses = {}
-        self.detect_hardware()
-        # priming cpu_percent agar nilai pertama tidak 0
-        try:
-            psutil.cpu_percent(interval=None)
-        except Exception:
-            pass
-        try:
-            psutil.cpu_percent(interval=None, percpu=True)
-        except Exception:
-            pass
-
-    # ---------------------------------------------------------- info awal
-    def detect_hardware(self):
-        name = None
-        if IS_WINDOWS:
-            out = ps_run("(Get-CimInstance Win32_Processor | Select-Object -First 1).Name", 4.0)
-            if out and ("GHz" in out or "CPU" in out):
-                name = " ".join(out.split())
-        if not name:
-            try:
-                with open("/proc/cpuinfo", encoding="utf-8", errors="ignore") as f:
-                    for line in f:
-                        if line.startswith("model name"):
-                            name = line.split(":", 1)[1].strip()
-                            break
-            except Exception:
-                pass
-        if not name:
-            p = platform.processor()
-            if p:
-                name = p
-        self.cpu_name = (name or "").strip()[:52]
-
-    # ---------------------------------------------------------- suhu
-    def read_temperatures(self):
-        hasil = []
-        fn = getattr(psutil, "sensors_temperatures", None)
-        if fn:
-            try:
-                groups = fn() or {}
-                for grp, entries in groups.items():
-                    for e in entries:
-                        if e.current is not None:
-                            hasil.append({"label": e.label or grp, "value": round(e.current, 1)})
-            except Exception:
-                pass
-        if hasil:
-            self._temps_note = ""
-            return hasil
-        if not IS_WINDOWS:
-            self._temps_note = "Sensor suhu tidak terdeteksi pada sistem ini."
-            return []
-        # 0) LibreHardwareMonitor versi baru: hanya lewat web server lokalnya
-        lhm, alasan = baca_suhu_lhm()
-        if lhm:
-            self._temps_note = ""
-            return lhm
-        # 1) LibreHardwareMonitor lama / OpenHardwareMonitor jika sedang berjalan
-        for ns in ("root/LibreHardwareMonitor", "root/OpenHardwareMonitor"):
-            data = ps_json(
-                "Get-CimInstance -Namespace %s -ClassName Sensor -Filter \"SensorType='Temperature'\"" % ns, 3.0)
-            if data:
-                for d in data:
-                    try:
-                        v = float(d.get("Value"))
-                    except Exception:
-                        continue
-                    if -20 < v < 150:
-                        nm = str(d.get("Name") or "Suhu").split("/")[-1]
-                        hasil.append({"label": nm[:24], "value": round(v, 1)})
-            if hasil:
-                self._temps_note = ""
-                return hasil
-        # 2) Thermal zone ACPI (butuh hak admin, tidak selalu tersedia)
-        data = ps_json("Get-CimInstance -Namespace root/WMI -ClassName MSAcpi_ThermalZoneTemperature", 3.0)
-        if data:
-            for d in data:
-                try:
-                    v = float(d.get("CurrentTemperature"))
-                except Exception:
-                    continue
-                c = v / 10.0 - 273.15
-                if 0 < c < 120:
-                    nm = str(d.get("InstanceName") or "ThermalZone").split("\\")[-1]
-                    hasil.append({"label": nm[:24], "value": round(c, 1)})
-        if hasil:
-            self._temps_note = ""
-            return hasil
-        # v1.7: pesan sesuai penyebab yang sebenarnya, bukan tebak-tebakan
-        sebab = SUHU_SEBAB or alasan
-        if sebab == "dotnet":
-            self._temps_note = ("Sensor suhu butuh .NET Framework 4.7.2 - unduh & "
-                                "pasang gratis dari dotnet.microsoft.com (cari "
-                                ".NET Framework 4.7.2, pilih Runtime), lalu "
-                                "jalankan MULAI_CEK_PC.bat lagi.")
-        elif sebab == "unduh":
-            self._temps_note = ("File sensor suhu belum bisa diunduh - internet "
-                                "di PC ini belum siap. Akan dicoba lagi otomatis "
-                                "tiap beberapa menit; suhu menyusul begitu "
-                                "internet siap.")
-        elif sebab == "kosong":
-            self._temps_note = ("LibreHardwareMonitor aktif tapi belum ada sensor "
-                                "yang terbaca. Bila diminta memasang PawnIO klik "
-                                "OK lalu tunggu 1-2 menit; bila tetap kosong, "
-                                "periksa antivirus dan Isolasi Inti / Core "
-                                "Isolation di Windows Security (kadang memblokir "
-                                "driver pembaca suhu) lalu jalankan MULAI_CEK_PC.bat lagi.")
-        elif sebab == "sandi":
-            self._temps_note = ("LibreHardwareMonitor aktif tapi pengaturannya tidak "
-                                "cocok - sedang diperbaiki otomatis. Bila lebih "
-                                "dari 10 menit masih begini: klik panah di pojok "
-                                "kanan bawah, klik kanan ikon LibreHardwareMonitor, "
-                                "pilih Exit, lalu jalankan MULAI_CEK_PC.bat lagi.")
-        elif sebab == "restart":
-            self._temps_note = ("Sensor suhu macet: LibreHardwareMonitor tidak "
-                                "bisa dinyalakan ulang otomatis. Klik panah di "
-                                "pojok kanan bawah layar, klik kanan ikon "
-                                "LibreHardwareMonitor, pilih Exit, lalu jalankan "
-                                "MULAI_CEK_PC.bat lagi.")
-        elif alasan == "mati":
-            self._temps_note = ("Sensor suhu sedang dinyalakan - klik YES pada "
-                                "jendela izin Windows bila muncul; suhu menyusul "
-                                "1-2 menit setelah itu. Bila pesan ini terus "
-                                "muncul: tutup ikon LibreHardwareMonitor di "
-                                "system tray (klik kanan, Exit) lalu jalankan "
-                                "MULAI_CEK_PC.bat lagi.")
-        else:
-            self._temps_note = ("Sensor suhu belum terbaca. Jalankan MULAI_CEK_PC.bat "
-                                "di PC, klik Yes pada izin Windows, dan OK jika "
-                                "diminta memasang PawnIO.")
-        return hasil
-
-    def saat_coba_suhu(self, kosong):
-        """v1.8: jadwal percobaan menyalakan sensor - tidak berhenti di 3x.
-
-        Percobaan pada pembacaan ke-2 (+-1 menit), ke-22 dan ke-42, lalu
-        setiap 120 pembacaan (+-1 jam) - bila jendela izin Windows tadi
-        terlewat, sensor tetap dicoba lagi tanpa harus me-restart program.
-        """
-        return kosong in (2, 22, 42) or (kosong > 42 and (kosong - 42) % 120 == 0)
-
-    def temp_loop(self):
-        kosong = 0        # jumlah pembacaan suhu kosong berturut-turut (v1.7)
-        while True:
-            try:
-                self._temps = self.read_temperatures()
-            except Exception:
-                self._temps = []
-            # v1.7: suhu kosong di Windows dipulihkan sendiri: +-1 menit
-            # setelah menyala, lalu tiap +-10 menit, maksimal 3 kali per
-            # sesi (setiap percobaan bisa memunculkan jendela izin Windows
-            # - memang harus diklik YES supaya sensor boleh dibaca).
-            # v1.7.1: bila file sensor belum terunduh (penyebab paling
-            # sering: internet PC belum siap saat program menyala),
-            # unduhan dicoba lagi tiap +-2,5 menit TANPA batas dan
-            # tanpa jendela izin; begitu file jadi, jadwal menyalakan
-            # sensor dimulai dari baru.
-            if IS_WINDOWS and not self._temps:
-                kosong += 1
-                try:
-                    if not os.path.isfile(LHM_EXE):
-                        if kosong % 5 == 2 and setup_suhu(otomatis=True,
-                                                         hanya_siapkan=True):
-                            log("[ok] File sensor suhu selesai disiapkan - "
-                                "menyalakannya otomatis...")
-                            kosong = 0   # file siap: jadwal nyalakan mulai baru
-                    elif self.saat_coba_suhu(kosong):
-                        setup_suhu(otomatis=True)
-                except Exception:
-                    pass
-            else:
-                kosong = 0
-            time.sleep(TEMP_INTERVAL)
-
-    # ---------------------------------------------------------- kesehatan
-    def kesehatan_loop(self):
-        """v1.12: kumpulkan status kesehatan seluruh komponen tiap menit.
-
-        Berjalan di thread sendiri karena pembacaan kesehatan disk
-        fisik / GPU / internet bisa memakan beberapa detik - statistik
-        dan dashboard tidak pernah ikut menunggu.
-        """
-        time.sleep(4.0)          # tunggu data dasar (CPU/RAM) terkumpul
-        while True:
-            try:
-                self.kesehatan = susun_kesehatan(self.snapshot())
-            except Exception as e:
-                try:
-                    log("[!] pemeriksaan kesehatan gagal: %r" % (e,))
-                except Exception:
-                    pass
-            time.sleep(SEHAT_INTERVAL)
-
-    # ---------------------------------------------------------- disk
-    def read_disks(self):
-        out = []
-        seen = set()
-        try:
-            parts = psutil.disk_partitions(all=False)
-            if not parts:
-                parts = psutil.disk_partitions(all=True)
-        except Exception:
-            return out
-        for part in parts:
-            if "cdrom" in part.opts or not (part.device or part.mountpoint):
-                continue
-            if part.mountpoint in seen:
-                continue
-            try:
-                u = psutil.disk_usage(part.mountpoint)
-            except Exception:
-                continue
-            if u.total <= 0:
-                continue
-            seen.add(part.mountpoint)
-            label = part.device.rstrip("\\/") if IS_WINDOWS else (part.mountpoint or part.device)
-            out.append({"device": label, "total": u.total, "used": u.used,
-                        "percent": u.percent})
-        return out
-
-    # ---------------------------------------------------------- proses
-    def read_processes(self):
-        """Proses terberat saat ini + agregat per nama untuk analisa 24 jam."""
-        rows = []
-        agregat = {}
-        try:
-            it = psutil.process_iter(["pid", "name"])
-        except Exception:
-            return rows
-        for p in it:
-            try:
-                if p.pid == 0:
-                    continue
-                nama = p.info.get("name") or "?"
-                cpu = p.cpu_percent(interval=None)   # 0.0 pada pemanggilan pertama
-                mem = p.memory_info().rss
-                rows.append((nama, cpu, mem))
-                kunci = nama.lower()
-                if "system idle process" not in kunci:    # bukan beban nyata
-                    a = agregat.setdefault(kunci, {"cpu": 0.0, "mem": 0})
-                    a["cpu"] += cpu
-                    a["mem"] += mem
-            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
-                continue
-            except Exception:
-                continue
-        rows.sort(key=lambda r: (r[1], r[2]), reverse=True)
-        self._agregat_proses = agregat
-        return [{"name": n[:32], "cpu": round(c, 1), "mem": m} for n, c, m in rows[:10]]
-
-    # ---------------------------------------------------------- alamat
-    def update_address(self):
-        """Tulis ulang alamat_ip.txt + QR bila IP atau alamat internet berubah."""
-        ip = local_ip()
-        key = (ip, TUNNEL_URL)
-        # v1.8: alamat yang harus sampai ke Telegram dicatat di sini;
-        # pengirimannya dikerjakan telegram_loop di thread terpisah,
-        # jadi jaringan yang lambat tidak pernah menahan statistik.
-        telegram_alamat(ip)
-        terkirim = (not TG["on"]) or (TG["last_key"] == key)
-        if key == self._addr_key and os.path.isfile(ADDR_FILE) and terkirim:
-            return
-        if ip != self.ip:
-            log("[i] Alamat IP berubah: %s -> %s" % (self.ip, ip))
-            self.ip = ip
-        write_address_file(ip)
-        save_qr(TUNNEL_URL or "http://%s:%d" % (ip, PORT))
-        self._addr_key = key
-
-    # ---------------------------------------------------------- tick
-    def _tick(self):
-        now = time.time()
-        cpu = psutil.cpu_percent(interval=None)
-        per = psutil.cpu_percent(interval=None, percpu=True)
-        try:
-            fr = psutil.cpu_freq()
-            f_cur = fr.current if fr else None
-        except Exception:
-            f_cur = None
-        vm = psutil.virtual_memory()
-        sw = psutil.swap_memory()
-
-        nio = psutil.net_io_counters()
-        dt = max(0.1, now - self._net_t)
-        down = max(0.0, (nio.bytes_recv - self._net_prev.bytes_recv) / dt)
-        up = max(0.0, (nio.bytes_sent - self._net_prev.bytes_sent) / dt)
-        self._net_prev, self._net_t = nio, now
-
-        if now - self._last_disk >= DISK_INTERVAL:
-            self._disks = self.read_disks()
-            self._last_disk = now
-
-        try:
-            uptime = now - psutil.boot_time()
-        except Exception:
-            uptime = 0
-
-        self.state = {
-            "ts": now,
-            "versi": __version__,     # v1.12.1: tampil di kaki dashboard
-            "hostname": self.hostname,
-            "os": self.os_name,
-            "cpu_name": self.cpu_name,
-            "cpu": {"percent": cpu, "per_core": per, "freq_mhz": f_cur},
-            "ram": {"total": vm.total, "used": vm.total - vm.available,
-                    "percent": vm.percent, "swap_percent": sw.percent},
-            "disks": self._disks,
-            "temps": self._temps,
-            "temps_note": self._temps_note,
-            "net": {"ip": self.ip, "down": down, "up": up},
-            "uptime": uptime,
-            "processes": self.read_processes(),
-            "telegram": telegram_status(),   # v1.8: terlihat di dashboard
-        }
-        # v1.3: catat sampel ini untuk analisa 24 jam
-        analisa_catat(self.analisa, self._agregat_proses, now)
-        if now - self._analisa_simpan_t >= ANALISA_SIMPAN:
-            self._analisa_simpan_t = now
-            self.simpan_analisa()
-        if now - self._last_hist >= HISTORY_INTERVAL:
-            self.hist_t.append(int(now))
-            self.hist_cpu.append(cpu)
-            self.hist_ram.append(vm.percent)
-            self._last_hist = now
-            self.catat_menit(now, cpu, vm.percent)   # v1.7: grafik 24 jam
-
-    def run(self):
-        threading.Thread(target=self.temp_loop, daemon=True).start()
-        threading.Thread(target=self.kesehatan_loop, daemon=True).start()
-        while True:
-            t0 = time.time()
-            try:
-                self.update_address()
-            except OSError as e:
-                log("[!] gagal menulis alamat_ip.txt: %s" % e)
-            try:
-                with self.lock:
-                    self._tick()
-                # v1.8: laporan harian Telegram dikirim telegram_loop
-                # (thread khusus), bukan lagi dari sini
-            except Exception as e:
-                try:
-                    log("[!] sampling error: %r" % (e,))
-                except Exception:
-                    pass
-            time.sleep(max(0.2, SAMPLE_INTERVAL - (time.time() - t0)))
-
-    def snapshot(self):
-        with self.lock:
-            return dict(self.state)
-
-    def catat_menit(self, now, cpu, ram):
-        """v1.7: akumulasi titik 5-detik ke ember menit untuk grafik 24 jam."""
-        mid = int(now // HISTORY24_INTERVAL)
-        if mid != self._m_id:
-            self._tutup_menit()
-            self._m_id = mid
-            self._m_sum_cpu, self._m_sum_ram, self._m_cnt = cpu, ram, 1
-        else:
-            self._m_sum_cpu += cpu
-            self._m_sum_ram += ram
-            self._m_cnt += 1
-
-    def _tutup_menit(self):
-        """Simpan rata-rata menit yang sudah selesai ke penampung 24 jam."""
-        if self._m_id is not None and self._m_cnt:
-            self.hist_t24.append(int(self._m_id * HISTORY24_INTERVAL))
-            self.hist_cpu24.append(self._m_sum_cpu / self._m_cnt)
-            self.hist_ram24.append(self._m_sum_ram / self._m_cnt)
-
-    def history(self):
-        with self.lock:
-            # v1.5: "now" = waktu PC saat ini, dipakai halaman web sebagai
-            # patokan sumbu waktu agar grafik tetap benar walau jam HP
-            # dan jam PC berbeda.
-            # v1.7: dua rentang - "t/cpu/ram" (60 mnt, titik 5 detik) dan
-            # "t24/cpu24/ram24" (24 jam, titik rata-rata per menit).
-            hasil = {"now": int(time.time()),
-                     "t": list(self.hist_t),
-                     "cpu": [round(x, 1) for x in self.hist_cpu],
-                     "ram": [round(x, 1) for x in self.hist_ram],
-                     "t24": list(self.hist_t24),
-                     "cpu24": [round(x, 1) for x in self.hist_cpu24],
-                     "ram24": [round(x, 1) for x in self.hist_ram24]}
-            # menit yang sedang berjalan ikut ditampilkan (sementara)
-            # supaya ujung kanan grafik 24 jam tetap hidup
-            if self._m_id is not None and self._m_cnt:
-                hasil["t24"].append(int(self._m_id * HISTORY24_INTERVAL))
-                hasil["cpu24"].append(round(self._m_sum_cpu / self._m_cnt, 1))
-                hasil["ram24"].append(round(self._m_sum_ram / self._m_cnt, 1))
-            return hasil
-
-    def simpan_analisa(self):
-        """Simpan data analisa ke file dan perbarui laporan_24jam.txt."""
-        analisa_bersihkan(self.analisa, time.time())
-        try:
-            with open(ANALISA_FILE, "w", encoding="utf-8") as f:
-                json.dump(self.analisa, f)
-        except OSError:
-            pass
-        try:
-            teks = analisa_teks(analisa_ringkas(self.analisa, time.time()),
-                                self.hostname)
-            with open(LAPORAN_FILE, "w", encoding="utf-8") as f:
-                f.write("Diperbarui : %s\n\n%s\n"
-                        % (time.strftime("%Y-%m-%d %H:%M"), teks))
-        except OSError:
-            pass
-
-    def laporan_harian(self):
-        """Kirim laporan 24 jam ke Telegram sekali sehari (setelah jam 20)."""
-        if not (TG["on"] and TG["siap"]):
-            return
-        kini = time.localtime()
-        hari = time.strftime("%Y-%m-%d", kini)
-        if kini.tm_hour < LAPOR_JAM or self.analisa.get("lapor_hari") == hari:
-            return
-        teks = analisa_teks(analisa_ringkas(self.analisa, time.time()),
-                            self.hostname)
-        # v1.12: laporan harian membawa kesimpulan kesehatan komponen
-        kh = self.kesehatan or {}
-        if kh.get("komponen"):
-            teks += "\n\nKesehatan PC : %s (%s)" % (
-                {"ok": "SEHAT", "warn": "WASPADA", "crit": "KRITIS",
-                 "na": "-"}.get(kh.get("status"), "-"),
-                kh.get("ringkas") or "-")
-        # v1.12.1: suhu tiap sensor + penanda warnanya (hijau/oranye/merah)
-        baris_suhu = suhu_baris(self.snapshot().get("temps"))
-        if baris_suhu:
-            teks += "\nSuhu         : " + baris_suhu
-        if kirim_telegram(teks):
-            self.analisa["lapor_hari"] = hari
-            self.simpan_analisa()
-
-
-# ==================================================================
-#  LANJUTAN PROGRAM: cek_pc_b.py (v1.10)
-# ==================================================================
-# Isi program yang panjang dibagi dua berkas supaya unduhan pembaruan
-# tetap kecil dan andal: bagian inti ada di cek_pc.py (berkas ini) dan
-# lanjutannya di cek_pc_b.py. Keduanya selalu diperbarui BERSAMA oleh
-# sistem pembaruan; bagian kedua dimuat ke dalam namespace berkas ini,
-# jadi perilaku programnya persis seperti berkas tunggal.
-def pastikan_cek_pc_b(berkas_b=None):
-    """v1.10: unduh cek_pc_b.py bila belum ada - jembatan dari v1.9.
-
-    Program v1.9 ke bawah hanya mengunduh cek_pc.py saat memperbarui
-    dirinya, jadi begitu naik ke v1.10 pasangan berkasnya (cek_pc_b.py)
-    belum ada di folder. Berkas itu diunduh sekali saja langsung dari
-    GitHub (memakai token config_github.txt bila terisi), diperiksa
-    dulu bisa di-compile, baru ditulis dengan aman (tulis .baru lalu
-    diganti nama) - jadi pembaruan otomatis dari versi lama tetap
-    mulus tanpa pasang ulang manual.
-    Kembalikan True bila cek_pc_b.py siap dipakai.
-    """
-    berkas_b = berkas_b or os.path.join(BASE_DIR, "cek_pc_b.py")
-    if os.path.isfile(berkas_b):
-        return True
-    if not GH["token"]:
-        GH["token"] = baca_config_github().get("token", "")
-    kode = None
-    try:
-        kode = ambil_dari_repo("cek_pc_b.py", timeout=60.0)
-        if kode:
-            compile(kode, "cek_pc_b.py", "exec")     # pastikan utuh
-    except Exception as e:
-        log("[!] Gagal mengunduh cek_pc_b.py: %s" % e)
-        return False
-    if not kode:
-        log("[!] cek_pc_b.py belum terbaca dari GitHub (internet sedang")
-        log("    mati, atau file itu belum ada di repo / token belum")
-        log("    terisi di config_github.txt).")
-        return False
-    try:
-        with open(berkas_b + ".baru", "w", encoding="utf-8", newline="") as f:
-            f.write(kode)
-        os.replace(berkas_b + ".baru", berkas_b)
-    except OSError as e:
-        log("[!] Gagal menulis cek_pc_b.py: %s" % e)
-        return False
-    log("[ok] cek_pc_b.py (pasangan program v%s) selesai diunduh." % __version__)
-    return True
-
-
-_berkas_b = os.path.join(BASE_DIR, "cek_pc_b.py")
-if not os.path.isfile(_berkas_b):
-    pastikan_cek_pc_b(_berkas_b)      # jembatan v1.9 -> v1.10 (sekali saja)
-try:
-    with open(_berkas_b, encoding="utf-8") as _f:
-        exec(compile(_f.read(), _berkas_b, "exec"))
-except OSError as _e:
-    sys.stderr.write("[X] Berkas cek_pc_b.py tidak ada di folder program (%s).\n"
-                     "    Pasang ulang paket CekPC atau jalankan MULAI_CEK_PC.bat.\n"
-                     % _e)
-    sys.exit(1)
+        sys.exit(1)
