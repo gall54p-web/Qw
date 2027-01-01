@@ -9,11 +9,14 @@ atau dari GitHub bila cadangan tidak ada), menerapkan perbaikan
 v1.12.2 (pasangan berkas selalu seumur), lalu mengganti dirinya
 sendiri dengan hasilnya dan menjalankan ulang program.
 """
+import base64
+import json
 import os
 import subprocess
 import sys
 import time
 import urllib.request
+import zlib
 
 __version__ = "1.12.2"
 _BOOTSTRAP_V1122 = True
@@ -21,12 +24,84 @@ _BOOTSTRAP_V1122 = True
 IS_WINDOWS = os.name == "nt"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_OWNER = "gall54p-web"
-REPO_BRANCH = "main"
-# Commit repo tempat cek_pc.py masih v1.12.1 (untuk fallback unduhan)
 _V1121_URL = [
     "https://raw.githubusercontent.com/%s/Qw/9c5e1d0/cek_pc.py",
     "https://raw.githubusercontent.com/%s/CPU/150d027/cek_pc.py",
 ]
+
+# Data patch v1.12.2 terkompresi (zlib + base64 - aman dari escaping).
+# Didekode saat dipakai: JSON berisi pasangan [teks_lama, teks_baru].
+_PATCH_B64 = (
+    "eNrtWgtz27gR/iuoMxlTjcTEuWmnleteZVuJPY4djx+93lg+DijCEiy+hiTs+N93dwGQICVZySVz"
+    "vc4ld2PLIrnA7n67++2CNzdbjJ2LQi5KzuYqVOmMp2whWCHyjOl/Q5Y/VfMsZVOxCPKpnz+xwQA+"
+    "D2aygkcmKWNXomQLWciE5aIEAVciFrOCJ89JqMw98KGsJukk3R9dXLPDY/bv8cXlMdvxd976O8wr"
+    "1VyxUBSPvEg5S0TB54O5vOeKDVgh09mCl6ziuWSRqLiMe1t99rtW6S3zFryoFDsRpZjzCkSfZEme"
+    "pSJllYz4AtYDTedsLmOezljMZ7I3SQff5B8qNmDn47Ofx/ujfTbZend8dX3BTsaX46PR1eiMXR0f"
+    "jk7Y6HA02cJ9nx+wq/HF1fjsCtW4Gp9en4zOfJQCJuYRZ6UIYX+gA9zphZKDpZ44e8KNJyKdqTRS"
+    "c1AoCXmh4K5YPPKKHRye9bWMUC3gW3KMqnjCe32Wowz0GPgcfZsXGZk9lOBObaBSqEQVQy2isX+p"
+    "IjDbgwEOYUJfDEK87NW7mnHcj3484uU8zHgR9VjCSwnPi6KUYPWEg6X0H5Uo4H9ei055olL9+AZX"
+    "wn1TFftsn/QseQwbFJEspX76J5lG2WM5AJvtdhWv7Wh1Ljjs27cePEVogcNOjs+O2en4dHxxfHI5"
+    "Yuejy9HZe/h+f3xxMrr02aUIRaySFkktv9+1WsTTlpkiXkjtkUjC90yVknyqjb5r/AbYNBvzEln6"
+    "bMqnc4GONVYM4Sc4s1QJaAPWlCmKy0Kun8+qLOGVLEEVXF+Lg/jN29o6yIlkBWDiZvutQLGqwVMV"
+    "eJfPrZGsLS5HH0ZHgN/z6w/HRyf4xfjs8PjiGC6MrsB4Zz/DDWiqSsIOFjw27qmhJ4p7cF3aJ2O0"
+    "rSVDnkaUhmCPuHraMfCu1i4WIZilUtxBOLk3FCkvQI4OFYUxv2SjtShboH1iQChPc24E66dJEDgj"
+    "VTw29jgCLU9B+8PR5dH+x9HFIeLmGixw/QHsZI3isysesqNzAz5RYIxqmaW4B6tTaCxkiqtCam7w"
+    "AXYoJKgrIImq2niRhNxgYk2Cx9Cfss/mHOWkGI9PYsYLsh88r0WhD2DHtZtjpSXA3apSOYEmAd1h"
+    "a7CLkJKk/w1ryG2f3WwFAYV/lgYB24NcqaVNtrDCrLz2Fq7Rk5G4Y6qIgzsZCy/FvGaS1WQL/xuh"
+    "6hXDq0Mn+TEvL+QDr3osUrHqg1Kx0penkGoJMV6uwlguer4WpIVyLW6P3ei/9ULzqsrL4evXBX/0"
+    "dVVTEFXTLIUYqfxplrx+Wdb/W1H47yXzLsbnH4OPP52NL/qMPp+NTsfm4/7F6OzgqM9ILROOt/qX"
+    "vNO3HED9wMAbNkLNHl+1NvmVG123Wbv8MxteXn0apf59GYlYPhR+KqrXs7le8V/fel1jrEJUqkiN"
+    "YRBSS6CB9GkiY+8dj0vx7UFkcpWua2+HzXpXhRIYbFgosX6nkOQ4U6mEaMSyb9yJ+X5g8l1dACBc"
+    "be2mmo2lAEKQV8p+Tcv07V9YHEx0dwowFBDIJFgzIbHFS8zAJQO+a5rvYfFbhcVXr9xZmNb+sYbh"
+    "ywho6Esm08qrZCJ8/OH1emhRew8TEBnk940xVqdmQLWMAyQ6AUaGCTYUnqlqb+cv/pt2qO3zKadA"
+    "c8gRBZup7TPgKnHfuWhDrZWmZzHQn5gFmhMFyCgXc2lo6F1WYPCDqt3CYVPD5k0/ny/+h0o0GwN1"
+    "ai9QnAdQzeGuh/ZerzHrbENWerONWeieA4nwdvo7b3rAKHMOFIGIIREvgIDOGESkWputiic31rDO"
+    "QzoohH8HvJvHsVfAnZPo1QRsXFYF7KLX3G6wo/eHCPzUIwU/oXok62b4w615QHyairxiY/oFrGC4"
+    "JMd70+9ZV/7xNMdKM0kb3UMN5EUWCQ9/tI1Q16MQMVtXH+TeB+OT4Pwg2A80wSO0QjvlcvK6rO3r"
+    "MuHS9dJ0Q2YFSzBV+tSsA8y2b/nuXGK3SE2jZtqYcba3sW0B1guX8obY681oj/DcUGYQDUEqckjy"
+    "Kq3UAkUByRQLuOkL61miPVgKXkznXrH9S9sWk0n55z38cYOu3b71bn7RH171tvsMjczAhyiuj2JO"
+    "e60UmfizIlO5t9PzAQ8y9yjJJk121XG7ch8OF968idbisESaVSARduYGRbObHvvHXuuSs1jPwVqc"
+    "zbzJ1s1/btk7SnEmh+n5gmEU5ChsP3x27vSVIbRU8YLy3HIQUCI1aFiAXUD3rPTBnXOfhyX+hh1h"
+    "ooPt6MnTH9dALxoi2YX2HGSVFtqtiKQuk1a2QupQamYUHjXHuBn6vqaapoHGiKaBgxVBrSGE3Nq+"
+    "GfvHO+CWBalLFBRTgB65WSkQ4skAf0C452ihEgSWoMdka8WoSYtb2LVqbSiooZQCkwGjO/Mynx1A"
+    "LbUjEqqQu0uTECtGm66/PBBxu+T1wxDg+JRsAZkNdGqIterRyvwchAi09o2Bm7gdiP3ptuVgoAh6"
+    "tOGmN3dqqv3ZwpaWhJ/QywuRKKg6MsWmv54u+exUpFPHgk9aazCj77ehqjUA3bscarLl7BQTo6VT"
+    "f33TolPYDjnyTFRqscM2g23i7D0SKmcKqicybqH6jChbHWnLJZ5aMEA3Ui69rz5b0m6yJT6JaUu+"
+    "Kd+XT2nFP42LAvIMhKtYq1QreWiPPkBZjJj3suytVQg4vPgspb4dGNvbPu/kIw2jVsFt7Z1Ca3fJ"
+    "Ew0u9TCT5k7Qx6QVwLFegwZkBo16jEkB/ay0nC94M/HCFtuO35bCeTM8NleqmoSD9ApJTWCh4mkL"
+    "BeHeGWTKZV72Zsg0nN0Yp6yl8zCnlHSPtqxswobn/l6zsnMzF8Qv8VQm5I942EEzxCZYnKk+h0QO"
+    "Cd2ODu0okUaFfUYM2YwcUy4XKJL2uWqe7jmbNlZsdg1y7rI4EgAFwxxRph3Mmplkye/R6+mshJRE"
+    "2mkx72V1pELmwUbJk1W2gDID3fqdnAW6fferT5XN74Wk8TgNRPGcyiilYqVnJpEcmGju6wqFkIyh"
+    "AOkRM6PRqae/8k0JszPSSM4QkLqxR1+ghZq6UY+VHbpKiNUg1VQTNlK2hsrL82QGdbWmxDQvIt1a"
+    "bBvH6QbbKwitRRogtf4I+cei9j6Tqbc/uhwHh8cXS9msqV72fllSw2lF9ZY7Edxli1e9PwIaRq6a"
+    "bN0697e+x+1BHxK0nOn1/JmovPquvh5BmEMhXWkxgFa1Y+byFxWjdvVBCc8k/+dSP9N8wsY9U5Wa"
+    "r+7kuoWgKe/dyuasNWQ4Eurk++UM5VTQjQRCRygeRGA3SKi10QbNKbAeUUF04qxiDYdAuPcZpCOl"
+    "5x+SJpFO2FMxe21ilq6skaQDFx9ZiuzeJnbcxsAjPMgyaDlrvLJX4CSKZe2vR/yFDAdb/b3Jlqru"
+    "Bn/D71LxGMtU7BHg0El3HSjc+Y+FrExj3VyCOAFFYz4Va9asI6eFh4+XK2nBCjRQNvpyLBhJ2aLt"
+    "dq/O3/Yk6QEoBng6FiWXNi9rcuH2PK22FiPeTl02lDo8l4NMvGp09r3ufa97X1H3OocsGmb2hKXV"
+    "HPw0+jC6dvym20yCVn2CSmY24IB7EIC4/nPDJP2sC4Lu1KqGHZ3Z05yx0zsb1Tc00HpV8+ZK3T9b"
+    "YJl4R6Nr3FuXkQaW8GqD0ExzoA/HTc/42jxfjyl28awesjqt6pwnWafW5sLdwofUGrHh7m1DIihV"
+    "BX/89myF8TSimkjweI67ECgCBMXeWmm/A5bzYt2xopmD4tOkK4RqwvWrMaZpiuohjB3EUBKUC8nu"
+    "VVkB3rojIGjnTEpMgBNwfNOGxgV6HPB11MuZA9B+v1Ox/3cqJu8M8jDmNs8blqYNG0esq9+n0kOH"
+    "dZl3jZ7eAw1W9tfltt1WOrNFbg0raoum3GfJ1aoc+CWEtmXTOkV1IqOcq0rG/jTLn97WyaohnpqO"
+    "oo46Ol407ywgRfjOnr+aPb8s/c47DQ5I0G7NK1qw9mqf2jOhDhMHc67g3vpFKqd2fna9NHmpU+GC"
+    "bnu/zOqbW2z9qFk5ce/BPw1R9hxuCws2eG7gFTQgXQYTwSdw8YOJ3bPpP7gDxPDIA0rliKmzPx0X"
+    "/SrLtM9ZdO3o0j9DmS7H++MP16c1GXUxgoKa0xfKSPpdzmbomMXCfXuX7l6IUOBLOfTq3owqKUqy"
+    "FZfe9mkf0/Q+6zwGhaw9knHOYh6J8mn+brGteXKlkYuCfsWBTeekhnRyD2vON7216bwBWb9PgVK0"
+    "Uev6iPm59wxXNfS7fi8ZReg75jJSeZ/I7OdR2G+A6OCBsLlcGGt0rz5Gwue+qGyuKH+YHs+faWuG"
+    "nTdxTRuLB/hriqmDdEqH3WNG+nLgwhC7UsrCpJE+Qf8R072rzMq1NHD7jLy/Dvh4iJXU5NYAqHt8"
+    "9UyK6zvdZG+lSde8nwEyS7fqvcBXFvBtBejMdLIECA2BUpPxS57kvAm3ma1ZCLk/Qqa+vf0vnvRm"
+    "kg=="
+)
+
+
+def _patch_data():
+    """Dekode data patch: base64 -> zlib -> JSON -> daftar pasangan."""
+    try:
+        mentah = zlib.decompress(base64.b64decode(_PATCH_B64))
+        return json.loads(mentah.decode("utf-8"))
+    except Exception:
+        return None
 
 
 def _unduh_v1121(timeout=60.0):
@@ -49,6 +124,11 @@ def _pasang():
     """Ambil v1.12.1, terapkan patch v1.12.2, tulis, jalankan ulang."""
     print("[i] Menyelesaikan pembaruan v1.12.2 ...")
 
+    pasangan = _patch_data()
+    if not pasangan:
+        print("[X] Data patch rusak - pembaruan dibatalkan.")
+        return False
+
     # 1) Sumber utama: cadangan .lama (v1.12.1) di folder ini
     skrip = os.path.join(BASE_DIR, "cek_pc.py")
     kode = None
@@ -65,7 +145,7 @@ def _pasang():
 
     # 2) Cadangan: unduh v1.12.1 dari riwayat commit GitHub
     if kode is None:
-        print("[i] Cadangan .lama tidak ada - mengunduh v1.12.1 dari GitHub...")
+        print("[i] Cadangan .lama tidak ada - mengunduh v1.12.1...")
         kode = _unduh_v1121()
     if kode is None or '__version__ = "1.12.1"' not in kode:
         print("[X] cek_pc.py v1.12.1 tidak tersedia (cadangan hilang dan")
@@ -73,12 +153,12 @@ def _pasang():
         return False
 
     # 3) Terapkan patch v1.12.2 (pasangan berkas selalu seumur)
-    for lama_str, baru_str in _GANTI_V1122:
-        if kode.count(lama_str) != 1:
+    for teks_lama, teks_baru in pasangan:
+        if kode.count(teks_lama) != 1:
             print("[X] Berkas v1.12.1 tidak cocok dengan patch")
             print("    (penanda tidak ditemukan). Pembaruan dibatalkan.")
             return False
-        kode = kode.replace(lama_str, baru_str)
+        kode = kode.replace(teks_lama, teks_baru)
 
     # 4) Periksa hasil: harus valid dan ber-versi 1.12.2
     try:
@@ -118,274 +198,6 @@ def _jalankan_ulang():
         print("    Jalankan MULAI_CEK_PC.bat untuk memakai versi baru.")
         return
     os._exit(0)
-
-
-# ---- data patch v1.12.2 (pasangan berkas selalu seumur) ----
-# Setiap pasangan: (teks lama di v1.12.1, teks baru di v1.12.2).
-# Diterapkan berurutan; setiap penanda harus persis muncul satu kali.
-_GANTI_V1122 = [('  Periksa hubungan ke repo       : python cek_pc.py --cek-github\n'
-  '  Tes kirim pesan Telegram       : python cek_pc.py --telegram-test\n'
-  '\n'
-  'BARU DI VERSI 1.12.1 (suhu berwarna merah-hijau - ringkas tapi detail)',
-  '  Periksa hubungan ke repo       : python cek_pc.py --cek-github\n'
-  '  Tes kirim pesan Telegram       : python cek_pc.py --telegram-test\n'
-  '\n'
-  'BARU DI VERSI 1.12.2 (kartu Kesehatan Komponen tidak pernah hilang lagi)\n'
-  '----------------------------------------------------------------------\n'
-  '  - PENYEBAB "FITUR KESEHATAN TIDAK ADA" DI PC TERTENTU DITEMUKAN.\n'
-  '    Pada sebagian PC (biasanya yang mengunduh pembaruan lewat CDN,\n'
-  '    bukan repo utama), pasangan berkas program bisa tidak seumur:\n'
-  '    cek_pc.py sudah v1.12.1 tapi cek_pc_b.py (yang menggambar\n'
-  '    dashboard) masih versi lama - versi tertera v1.12.1 namun\n'
-  '    kartu Kesehatan Komponen tidak muncul. Bukan salah edisi\n'
-  '    Windows-nya; pasangan berkasnya yang tidak seragam.\n'
-  '  - PEMBARUAN KINI MEMERIKSA PASANGAN BERKAS. Sebelum dipasang,\n'
-  '    cek_pc.py dan cek_pc_b.py dari repo dicek usianya seumur;\n'
-  '    bila tidak (mis. cache CDN masih basi), sumber lain dicoba\n'
-  '    otomatis - dan bila tetap tidak seragam pembaruan ditunda,\n'
-  '    tidak pernah dipasang setengah.\n'
-  '  - PASANGAN SALAH DIPULIHKAN SENDIRI SAAT MENYALA. Setiap kali\n'
-  '    program berjalan, usia cek_pc_b.py dibandingkan dengan\n'
-  '    cek_pc.py; bila lebih tua, pasangan yang benar diunduh ulang\n'
-  '    otomatis - kartu Kesehatan Komponen kembali tanpa pasang\n'
-  '    ulang manual.\n'
-  '  - HALAMAN DASHBOARD MEMUAT ULANG SENDIRI. Tab HP yang terbuka\n'
-  '    sejak lama kini tahu usianya sendiri; begitu program di PC\n'
-  '    diperbarui, halaman menyegarkan dirinya sekali - tidak perlu\n'
-  '    menutup dan membuka tab lagi.\n'
-  '\n'
-  'BARU DI VERSI 1.12.1 (suhu berwarna merah-hijau - ringkas tapi detail)'),
- ('__version__ = "1.12.1"', '__version__ = "1.12.2"'),
- ('def url_file(nama):\n'
-  '    """Alamat file: repo utama (privat) dulu, lalu repo cadangan (publik)."""\n'
-  '    alamat = [\n'
-  '        "https://raw.githubusercontent.com/%s/%s/%s/%s"\n'
-  '        % (REPO_OWNER, REPO_NAME, REPO_BRANCH, nama),\n'
-  '    ]\n'
-  '    if REPO_CADANGAN:\n'
-  '        alamat += [\n'
-  '            "https://raw.githubusercontent.com/%s/%s/%s/%s"\n'
-  '            % (REPO_OWNER, REPO_CADANGAN, REPO_BRANCH, nama),\n'
-  '            "https://cdn.jsdelivr.net/gh/%s/%s@%s/%s"\n'
-  '            % (REPO_OWNER, REPO_CADANGAN, REPO_BRANCH, nama),\n'
-  '        ]\n'
-  '    return alamat',
-  'def url_file(nama, segarkan=False):\n'
-  '    """Alamat file: repo utama (privat) dulu, lalu repo cadangan (publik).\n'
-  '\n'
-  '    v1.12.2: segarkan=True menambah penanda unik pada alamat CDN -\n'
-  '    cache CDN per berkas bisa basi (satu berkas segar, berkas lain\n'
-  '    masih versi lama), itulah asal pasangan berkas tidak seumur.\n'
-  '    """\n'
-  '    alamat = [\n'
-  '        "https://raw.githubusercontent.com/%s/%s/%s/%s"\n'
-  '        % (REPO_OWNER, REPO_NAME, REPO_BRANCH, nama),\n'
-  '    ]\n'
-  '    if REPO_CADANGAN:\n'
-  '        alamat += [\n'
-  '            "https://raw.githubusercontent.com/%s/%s/%s/%s"\n'
-  '            % (REPO_OWNER, REPO_CADANGAN, REPO_BRANCH, nama),\n'
-  '            "https://cdn.jsdelivr.net/gh/%s/%s@%s/%s%s"\n'
-  '            % (REPO_OWNER, REPO_CADANGAN, REPO_BRANCH, nama,\n'
-  '               "?segarkan=%d" % int(time.time()) if segarkan else ""),\n'
-  '        ]\n'
-  '    return alamat'),
- ('def ambil_dari_repo(nama, timeout=15.0):\n'
-  '    """Baca file dari repo utama; bila gagal, dari repo cadangan."""\n'
-  '    global _sumber_terakhir\n'
-  '    for url in url_file(nama):',
-  'def ambil_dari_repo(nama, timeout=15.0, segarkan=False):\n'
-  '    """Baca file dari repo utama; bila gagal, dari repo cadangan."""\n'
-  '    global _sumber_terakhir\n'
-  '    for url in url_file(nama, segarkan):'),
- ('def versi_tuple(v):\n'
-  '    """Ubah \'1.10\' menjadi (1,10) supaya pembandingan versi benar."""\n'
-  '    try:\n'
-  '        angka = re.findall(r"\\d+", str(v))\n'
-  '        return tuple(int(x) for x in angka[:3])\n'
-  '    except Exception:\n'
-  '        return (0,)',
-  'def versi_tuple(v):\n'
-  '    """Ubah \'1.10\' menjadi (1,10) supaya pembandingan versi benar."""\n'
-  '    try:\n'
-  '        angka = re.findall(r"\\d+", str(v))\n'
-  '        return tuple(int(x) for x in angka[:3])\n'
-  '    except Exception:\n'
-  '        return (0,)\n'
-  '\n'
-  '\n'
-  'def versi_b_dari_kode(kode):\n'
-  '    """v1.12.2: baca penanda usia CEK_PC_B_VERSI dari isi cek_pc_b.py.\n'
-  '\n'
-  '    Berkas cek_pc_b.py sebelum v1.12.2 tidak punya penanda ini,\n'
-  '    sehingga mengembalikan \'\' - dianggap lebih tua dari versi apa\n'
-  '    pun, tepat untuk mendeteksi pasangan berkas tidak seumur.\n'
-  '    """\n'
-  '    m = re.search(r\'^CEK_PC_B_VERSI\\s*=\\s*=["\\\']([^"\\\']+)', kode or "", re.M)\n'
-  '    return m.group(1).strip() if m else ""'),
- ('    m = re.search(r\'^__version__\\s*=\\s*=["\\\']([^"\\\']+)', kode, re.M)\n'
-  '    if not m or versi_tuple(m.group(1)) <= versi_tuple(__version__):\n'
-  '        log("[X] File di repo bukan versi lebih baru. Pembaruan dibatalkan.")\n'
-  '        return False\n'
-  '    skrip = os.path.abspath(__file__)',
-  '    m = re.search(r\'^__version__\\s*=\\s*=["\\\']([^"\\\']+)', kode, re.M)\n'
-  '    if not m or versi_tuple(m.group(1)) <= versi_tuple(__version__):\n'
-  '        log("[X] File di repo bukan versi lebih baru. Pembaruan dibatalkan.")\n'
-  '        return False\n'
-  '    # v1.12.2: pasangan berkas harus seumur. cek_pc_b.py yang lebih\n'
-  '    # tua dari cek_pc.py (unduhan dari cache CDN yang belum basi)\n'
-  '    # membuat kartu Kesehatan Komponen dan fitur baru lainnya hilang\n'
-  '    # diam-diam - persis kasus "sudah v1.12.1 tapi fitur kesehatan\n'
-  '    # tidak ada" di sebagian PC. Coba sumber segar; bila tetap tidak\n'
-  '    # seumur, pembaruan ditunda - tidak pernah dipasang setengah.\n'
-  '    v_kode = m.group(1)\n'
-  '    if versi_tuple(versi_b_dari_kode(kode_b)) < versi_tuple(v_kode):\n'
-  '        log("[!] cek_pc_b.py terunduh tidak seumur cek_pc.py - cache")\n'
-  '        log("    CDN kemungkinan masih basi. Mencoba sumber yang segar...")\n'
-  '        kode_b = ambil_dari_repo("cek_pc_b.py", timeout=60.0, segarkan=True)\n'
-  '        if not kode_b:\n'
-  '            log("[X] Gagal mengunduh ulang cek_pc_b.py. Pembaruan dibatalkan.")\n'
-  '            return False\n'
-  '        try:\n'
-  '            compile(kode_b, "cek_pc_b.py", "exec")\n'
-  '        except SyntaxError as e:\n'
-  '            log("[X] File di repo tidak valid (%s). Pembaruan dibatalkan." % e)\n'
-  '            return False\n'
-  '        if versi_tuple(versi_b_dari_kode(kode_b)) < versi_tuple(v_kode):\n'
-  '            log("[X] Pasangan berkas masih tidak seumur. Pembaruan ditunda;")\n'
-  '            log("    dicoba lagi nanti. Pasangan lama yang seragam tetap")\n'
-  '            log("    dipakai - tidak ada yang terpasang setengah.")\n'
-  '            return False\n'
-  '    skrip = os.path.abspath(__file__)'),
- ('def pastikan_cek_pc_b(berkas_b=None):\n'
-  '    """v1.10: unduh cek_pc_b.py bila belum ada - jembatan dari v1.9.\n'
-  '\n'
-  '    Program v1.9 ke bawah hanya mengunduh cek_pc.py saat memperbarui\n'
-  '    dirinya, jadi begitu naik ke v1.10 pasangan berkasnya (cek_pc_b.py)\n'
-  '    belum ada di folder. Berkas itu diunduh sekali saja langsung dari\n'
-  '    GitHub (memakai token config_github.txt bila terisi), diperiksa\n'
-  '    dulu bisa di-compile, baru ditulis dengan aman (tulis .baru lalu\n'
-  '    diganti nama) - jadi pembaruan otomatis dari versi lama tetap\n'
-  '    mulus tanpa pasang ulang manual.\n'
-  '    Kembalikan True bila cek_pc_b.py siap dipakai.\n'
-  '    """\n'
-  '    berkas_b = berkas_b or os.path.join(BASE_DIR, "cek_pc_b.py")\n'
-  '    if os.path.isfile(berkas_b):\n'
-  '        return True\n'
-  '    if not GH["token"]:\n'
-  '        GH["token"] = baca_config_github().get("token", "")\n'
-  '    kode = None\n'
-  '    try:\n'
-  '        kode = ambil_dari_repo("cek_pc_b.py", timeout=60.0)\n'
-  '        if kode:\n'
-  '            compile(kode, "cek_pc_b.py", "exec")     # pastikan utuh\n'
-  '    except Exception as e:\n'
-  '        log("[!] Gagal mengunduh cek_pc_b.py: %s" % e)\n'
-  '        return False\n'
-  '    if not kode:\n'
-  '        log("[!] cek_pc_b.py belum terbaca dari GitHub (internet sedang")\n'
-  '        log("    mati, atau file itu belum ada di repo / token belum")\n'
-  '        log("    terisi di config_github.txt).")\n'
-  '        return False\n'
-  '    try:\n'
-  '        with open(berkas_b + ".baru", "w", encoding="utf-8", newline="") as f:\n'
-  '            f.write(kode)\n'
-  '        os.replace(berkas_b + ".baru", berkas_b)\n'
-  '    except OSError as e:\n'
-  '        log("[!] Gagal menulis cek_pc_b.py: %s" % e)\n'
-  '        return False\n'
-  '    log("[ok] cek_pc_b.py (pasangan program v%s) selesai diunduh." % __version__)\n'
-  '    return True',
-  'def pastikan_cek_pc_b(berkas_b=None, paksa=False):\n'
-  '    """v1.10: unduh cek_pc_b.py bila belum ada - jembatan dari v1.9.\n'
-  '\n'
-  '    Program v1.9 ke bawah hanya mengunduh cek_pc.py saat memperbarui\n'
-  '    dirinya, jadi begitu naik ke v1.10 pasangan berkasnya (cek_pc_b.py)\n'
-  '    belum ada di folder. Berkas itu diunduh sekali saja langsung dari\n'
-  '    GitHub (memakai token config_github.txt bila terisi), diperiksa\n'
-  '    dulu bisa di-compile, baru ditulis dengan aman (tulis .baru lalu\n'
-  '    diganti nama) - jadi pembaruan otomatis dari versi lama tetap\n'
-  '    mulus tanpa pasang ulang manual.\n'
-  '    Kembalikan True bila cek_pc_b.py siap dipakai.\n'
-  '\n'
-  '    v1.12.2: paksa=True mengunduh ulang WALAU berkasnya sudah ada -\n'
-  '    dipakai saat menyala bila pasangan berkas tidak seumur\n'
-  '    (cek_pc_b.py lebih tua dari cek_pc.py), supaya kartu Kesehatan\n'
-  '    Komponen dan fitur baru lainnya tidak hilang diam-diam. Berkas\n'
-  '    lama hanya diganti bila yang terunduh benar-benar seumur /\n'
-  '    lebih baru; kalau tidak, berkas lama tetap dipakai dan akan\n'
-  '    dicoba lagi saat menyala berikutnya.\n'
-  '    """\n'
-  '    berkas_b = berkas_b or os.path.join(BASE_DIR, "cek_pc_b.py")\n'
-  '    if os.path.isfile(berkas_b) and not paksa:\n'
-  '        return True\n'
-  '    sudah_ada = os.path.isfile(berkas_b)\n'
-  '    if not GH["token"]:\n'
-  '        GH["token"] = baca_config_github().get("token", "")\n'
-  '    kode = None\n'
-  '    try:\n'
-  '        # v1.12.2: segarkan=True untuk mode paksa - masalah yang sedang\n'
-  '        # diperbaiki justru cache CDN yang basi, jadi minta salinan segar.\n'
-  '        kode = ambil_dari_repo("cek_pc_b.py", timeout=60.0, segarkan=paksa)\n'
-  '        if kode:\n'
-  '            compile(kode, "cek_pc_b.py", "exec")     # pastikan utuh\n'
-  '    except Exception as e:\n'
-  '        log("[!] Gagal mengunduh cek_pc_b.py: %s" % e)\n'
-  '        return False\n'
-  '    if not kode:\n'
-  '        log("[!] cek_pc_b.py belum terbaca dari GitHub (internet sedang")\n'
-  '        log("    mati, atau file itu belum ada di repo / token belum")\n'
-  '        log("    terisi di config_github.txt).")\n'
-  '        return False\n'
-  '    if paksa and versi_tuple(versi_b_dari_kode(kode)) < versi_tuple(__version__):\n'
-  '        log("[X] cek_pc_b.py dari repo masih lebih tua dari cek_pc.py")\n'
-  '        log("    (v%s). Berkas lama tetap dipakai; dicoba lagi otomatis" % __version__)\n'
-  '        log("    saat program menyala berikutnya.")\n'
-  '        return False\n'
-  '    try:\n'
-  '        if paksa and sudah_ada:\n'
-  '            shutil.copy2(berkas_b, berkas_b + ".lama")   # cadangan dulu\n'
-  '        with open(berkas_b + ".baru", "w", encoding="utf-8", newline="") as f:\n'
-  '            f.write(kode)\n'
-  '        os.replace(berkas_b + ".baru", berkas_b)\n'
-  '    except OSError as e:\n'
-  '        log("[!] Gagal menulis cek_pc_b.py: %s" % e)\n'
-  '        return False\n'
-  '    log("[ok] cek_pc_b.py (pasangan program v%s) %s."\n'
-  '        % (__version__, "diperbarui" if paksa and sudah_ada else "selesai diunduh"))\n'
-  '    return True'),
- ('_berkas_b = os.path.join(BASE_DIR, "cek_pc_b.py")\n'
-  'if not os.path.isfile(_berkas_b):\n'
-  '    pastikan_cek_pc_b(_berkas_b)      # jembatan v1.9 -> v1.10 (sekali saja)\n'
-  'try:\n'
-  '    with open(_berkas_b, encoding="utf-8") as _f:\n'
-  '        exec(compile(_f.read(), _berkas_b, "exec"))',
-  '_berkas_b = os.path.join(BASE_DIR, "cek_pc_b.py")\n'
-  '# v1.12.2: pastikan pasangan berkas seumur SEBELUM dipakai. cek_pc_b.py\n'
-  '# yang lebih tua (mis. terpasang oleh pembaruan yang kebetulan mengambil\n'
-  '# salinan basi dari cache CDN) membuat kartu Kesehatan Komponen dan\n'
-  '# fitur baru lainnya hilang diam-diam walau versi program sudah terbaru\n'
-  '# - persis kasus "sudah v1.12.1 tapi fitur kesehatan tidak ada" di\n'
-  '# sebagian PC. Pasangan yang benar diunduh ulang sendiri; bila gagal\n'
-  '# (mis. internet mati) berkas lama tetap dipakai supaya dashboard\n'
-  '# tetap hidup, dan dicoba lagi saat menyala berikutnya.\n'
-  'try:\n'
-  '    with open(_berkas_b, encoding="utf-8") as _f:\n'
-  '        _v_b = versi_b_dari_kode(_f.read())\n'
-  '    if versi_tuple(_v_b) < versi_tuple(__version__):\n'
-  '        log("")\n'
-  '        log("[!] Pasangan berkas tidak seumur: cek_pc_b.py di folder ini")\n'
-  '        log("    lebih tua (v%s) dari cek_pc.py (v%s) - fitur baru bisa" % (_v_b or "?", __version__))\n'
-  '        log("    hilang, mis. kartu Kesehatan Komponen. Memperbaiki sendiri...")\n'
-  '        pastikan_cek_pc_b(_berkas_b, paksa=True)\n'
-  '        log("")\n'
-  'except Exception:\n'
-  '    pass            # apa pun hambatannya: jangan sampai program gagal menyala\n'
-  'if not os.path.isfile(_berkas_b):\n'
-  '    pastikan_cek_pc_b(_berkas_b)      # jembatan v1.9 -> v1.10 (sekali saja)\n'
-  'try:\n'
-  '    with open(_berkas_b, encoding="utf-8") as _f:\n'
-  '        exec(compile(_f.read(), _berkas_b, "exec"))')]
 
 
 if __name__ == "__main__":
