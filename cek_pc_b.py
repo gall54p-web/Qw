@@ -1170,7 +1170,7 @@ def main():
         % (REPO_OWNER, REPO_NAME, REPO_CADANGAN))
     if not GH["token"]:
         log("               repo utama privat: token belum diisi di")
-        log("               config_github.txt (carinya: PANDUAN.txt)")
+        log("               config_github.txt (caranya: PANDUAN.txt)")
     log("  Analisa    : beban per aplikasi, 24 jam terakhir")
     log("  Kesehatan  : seluruh komponen diperiksa tiap 1 menit (v1.12)")
     log("=" * 60)
