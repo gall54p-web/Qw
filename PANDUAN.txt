@@ -385,7 +385,7 @@ CARA PAKAI PALING CEPAT
 6. Buka Telegram: pesan dari bot berisi alamat PC sudah menunggu.
 
    Tips biar seperti aplikasi: di Safari iPhone, tekan tombol
-   Bagikan (kotak dengan panah ke atas) -> "Tambahkan ke Layar
+   Bagikan (kotak dengan panah ke atas) -> "Tambahkan ke Layan
    Utama".
 
 
