@@ -6,15 +6,21 @@ lewat Wi-Fi lokal maupun dari mana saja lewat internet
 (tunnel Cloudflare gratis).
 
 v1.14.3 - kartu "Aplikasi Terberat" kini TIGA daftar live: di
-bawah "Terberat CPU" (v1.14) ada "Terbanyak RAM" dan "Terberat
-GPU" (pemakaian kartu grafis per aplikasi - berguna saat main
-game atau PC berat padahal CPU santai; diperbarui tiap +-15
-detik, jam pembacaannya tertulis). Kartu "Riwayat 24 Jam"
-dihapus dari dashboard: yang mencatat dan menganalisa beban 24
-jam kini murni tugas Agen Analisis (kartu "Agen Analisis",
-laporan harian Telegram, laporan_24jam.txt). Pemakaian GPU per
-aplikasi dibaca dari fitur bawaan Windows 10 1709+; di Windows
-lebih lama daftar GPU menjelaskan penyebabnya sendiri.
+bawah "Terberat CPU" (v1.14, 10 aplikasi) ada "Terbanyak RAM"
+dan "Terberat GPU" (pemakaian kartu grafis per aplikasi - berguna
+saat main game atau PC berat padahal CPU santai; tiap +-15 detik,
+jam pembacaannya tertulis) - masing-masing 5 teratas. Kartu
+"Riwayat 24 Jam" dihapus dari dashboard: yang mencatat dan
+menganalisa beban 24 jam kini murni tugas Agen Analisis (kartu
+"Agen Analisis", laporan harian Telegram, laporan_24jam.txt).
+Agen Perbaikan kini pintar memilih program yang boleh ditutup:
+program yang masih dipakai (jendela aktif / dipakai < 3,5 jam)
+tidak pernah ditutup; program jarang dipakai boleh ditutup
+sendiri; program rutin hanya setelah disetujui lewat Telegram
+(agen mengirim penjelasannya, balas YA/TIDAK; tanpa jawaban 30
+menit tidak ditutup). Pemakaian GPU per aplikasi dibaca dari
+fitur bawaan Windows 10 1709+; di Windows lebih lama daftar GPU
+menjelaskan penyebabnya sendiri.
 
 v1.14.2 - semua pesan ke bot Telegram kini menyebut nama PC-nya
 (siaga kesehatan kritis/pulih, tindakan Agen Perbaikan, pemasangan
@@ -138,9 +144,9 @@ Fitur utama:
   status SEHAT/WASPADA/KRITIS per komponen, diperiksa ulang tiap
   1 menit, dan siaga Telegram bila ada komponen yang kritis
 - Aplikasi terberat yang sedang berjalan, live: tiga daftar -
-  Terberat CPU & Terbanyak RAM (tiap 2 detik) dan Terberat GPU
-  (tiap +-15 detik), satu baris per aplikasi (v1.14, diperluas
-  v1.14.3)
+  Terberat CPU (10 aplikasi) & Terbanyak RAM (5 teratas) tiap
+  2 detik, dan Terberat GPU (5 teratas) tiap +-15 detik, satu
+  baris per aplikasi (v1.14, diperluas v1.14.3)
 - PIN opsional untuk mengamankan dashboard
 - Alamat PC otomatis dikirim ke bot Telegram setiap dinyalakan
   dan setiap alamat berubah (atur di config_telegram.txt);
@@ -183,7 +189,9 @@ Fitur utama:
   ringkasan harian ke Telegram)
 - Agen Perbaikan (v1.13): PC kritis diperbaiki sendiri -
   pangkas memori, turunkan prioritas, bersihkan file
-  sementara, tutup program penyebab (bila diizinkan).
+  sementara, tutup program penyebab (bila diizinkan; sejak
+  v1.14.3 hanya yang jarang dipakai atau dengan persetujuan
+  Telegram)
 - Agen Analisis (v1.13): program terberat CPU & RAM 24 jam
   dianalisa sebab keberatannya beserta saran penanganan.
 
