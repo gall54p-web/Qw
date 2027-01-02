@@ -1,5 +1,5 @@
 ======================================================================
-  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.14.3)
+  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.14.4)
 ======================================================================
 
 APA INI?
@@ -9,6 +9,41 @@ suhu, jaringan, dan aplikasi paling berat) pada sebuah halaman
 web. Halaman itu bisa dibuka lewat Safari di iPhone, baik saat
 iPhone berada di Wi-Fi yang sama dengan PC, maupun dari mana
 saja lewat internet (mode tunnel).
+
+BARU DI VERSI 1.14.4  (laporan harian ringkas + 2 perbaikan)
+----------------------------------------------------------------------------------
+1. LAPORAN HARIAN TELEGRAM KINI RINGKAS
+   Dulu laporan jam 20:00 memuat 5 program terberat CPU + 5 pemakai
+   RAM terbesar, lengkap dengan analisa panjang per program - lebih
+   dari 25 baris di HP. Sekarang laporannya berisi:
+   - 3 teratas "Terberat CPU" dan 3 teratas "Terbanyak RAM"
+     (rata-rata & puncaknya tetap ada)
+   - satu baris sebab untuk si terberat CPU dan si terbanyak RAM
+     ("bekerja nyaris tanpa henti", "pemakaian stabil", dsb.)
+   - kesimpulan kesehatan PC dan suhu (seperti sebelumnya)
+   Laporan lengkap dengan seluruh analisa tetap tersimpan di
+   laporan_24jam.txt.
+
+2. PESAN ALAMAT SAAT MENYALA TIDAK LAGI DOBEL
+   Dulu program mengirim pesan "program aktif" berisi alamat lokal,
+   lalu - begitu tunnel internet siap sekitar 30 detik kemudian -
+   mengirim LAGI pesan alamat lengkap yang memuat IP lokal & alamat
+   Wi-Fi yang sama, sehingga terasa seperti pesan ganda. Sekarang
+   kabar susulannya hanya berisi alamat internet yang baru siap itu.
+
+3. SENSOR SUHU "MACET" DISEMBUNYIKAN
+   Pin suhu motherboard yang tidak tersambung apa pun (paling sering
+   sensor "Temperature #3" dst. dari chip Nuvoton/NCT) melapor
+   angka tetap - biasanya 90-an derajat - padahal tidak mengukur
+   kenyataan. Akibatnya kartu Suhu tampak kepanasan terus dan siaga
+   kesehatan bisa salah lapor KRITIS padahal PC sehat. Sekarang:
+   sensor yang nilainya TIDAK PERNAH berubah sedikit pun selama
+   beberapa pembacaan berturut-turut (+-6 menit) DAN nilainya
+   tinggi (70 derajat ke atas) disembunyikan otomatis dari kartu
+   Suhu, laporan, dan siaga kesehatan. Begitu nilainya benar-benar
+   berubah, sensor dianggap hidup dan langsung dimunculkan lagi -
+   jadi suhu sungguhan tidak pernah hilang. Sensor CPU/GPU/SSD
+   sungguhan tidak terpengaruh (nilainya selalu bergerak).
 
 BARU DI VERSI 1.14.3  (RAM & GPU live; riwayat 24 jam kini murni tugas Agen Analisis)
 ----------------------------------------------------------------------------------
@@ -495,6 +530,8 @@ Anda setiap kali:
 Sejak v1.4, saat program dinyalakan pesan pertama (berisi alamat
 lokal) dikirim SEKETIKA tanpa menunggu tunnel siap; alamat
 internet dikirim menyusul sebagai pesan kedua begitu tunnel siap.
+Sejak v1.14.4 pesan kedua itu hanya berisi alamat internetnya -
+IP lokal dan alamat Wi-Fi tidak ditulis dua kali.
 
 Pengaturannya ada di file config_telegram.txt di folder program:
 
@@ -620,7 +657,9 @@ lalu merangkum 24 jam terakhir. Hasilnya ada di tiga tempat:
   3. Telegram          : ringkasan harian otomatis, dikirim sekali
                          sehari setelah jam 20:00. Bila PC mati pada
                          jam itu, laporan dikirim begitu program
-                         dinyalakan lagi.
+                         dinyalakan lagi. Sejak v1.14.4 ringkasannya
+                         pendek (3 teratas per daftar + sebab utama);
+                         laporan lengkap ada di laporan_24jam.txt.
 
 Untuk tiap aplikasi ditampilkan:
   - rata-rata beban CPU selama aplikasi itu berjalan (mis. rata 12%)
@@ -688,6 +727,11 @@ CATATAN SUHU
   ikonnya -> Exit.
 - Suhu diperbarui tiap 30 detik. Tidak semua laptop/PC membuka semua
   sensornya.
+- Sensor yang nilainya tidak pernah berubah dan tinggi (70+ derajat)
+  disembunyikan otomatis sejak v1.14.4 - itu ciri pin motherboard
+  yang tidak tersambung (mis. "Temperature #3" milik chip Nuvoton)
+  dan bukan suhu sungguhan. Ia muncul kembali begitu nilainya
+  benar-benar berubah.
 
 
 MENAMBAH KEAMANAN PIN (DISARANKAN)
@@ -870,9 +914,11 @@ dan jalankan STOP bila tidak dipakai.
 UNTUK PENGECEKAN (boleh diabaikan)
 ----------------------------------
     python test_cek_pc.py
-Memeriksa bagian pembacaan suhu, file alamat, pengaturan
+Meriksa bagian pembacaan suhu, file alamat, pengaturan
 Telegram, analisa 24 jam, perbaikan grafik, urutan repo
 pembaruan, pembandingan versi, pemulihan port otomatis,
 pengiriman Telegram di jaringan bersertifikat sendiri (v1.9),
 pemulihan suhu saat LibreHardwareMonitor berasal dari folder
-lain, serta pencabutan fitur LAN pusat/anak (v1.11).
+lain, pencabutan fitur LAN pusat/anak (v1.11), agen pintar
+(v1.14.3), laporan ringkas + alamat tanpa dobel + sensor suhu
+macet (v1.14.4).
