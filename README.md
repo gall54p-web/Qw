@@ -5,6 +5,12 @@ jaringan, proses terberat) langsung dari browser HP/iPhone -
 lewat Wi-Fi lokal maupun dari mana saja lewat internet
 (tunnel Cloudflare gratis).
 
+v1.14.2 - semua pesan ke bot Telegram kini menyebut nama PC-nya
+(siaga kesehatan kritis/pulih, tindakan Agen Perbaikan, pemasangan
+pembaruan, pesan percobaan; dulu hanya pesan alamat dan laporan
+harian yang menyebut nama) - bila beberapa PC memakai bot yang
+sama, langsung ketahuan PC mana yang sedang berkabar.
+
 v1.14.1 - perbaikan "pembaruan baru tidak terdeteksi": pemeriksaan
 version.txt kini selalu meminta salinan segar (alamat diberi penanda
 unik sehingga singgahan CDN - raw GitHub ±5 menit, jsdelivr lebih
