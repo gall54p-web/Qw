@@ -5,6 +5,17 @@ jaringan, proses terberat) langsung dari browser HP/iPhone -
 lewat Wi-Fi lokal maupun dari mana saja lewat internet
 (tunnel Cloudflare gratis).
 
+v1.14.3 - kartu "Aplikasi Terberat" kini TIGA daftar live: di
+bawah "Terberat CPU" (v1.14) ada "Terbanyak RAM" dan "Terberat
+GPU" (pemakaian kartu grafis per aplikasi - berguna saat main
+game atau PC berat padahal CPU santai; diperbarui tiap +-15
+detik, jam pembacaannya tertulis). Kartu "Riwayat 24 Jam"
+dihapus dari dashboard: yang mencatat dan menganalisa beban 24
+jam kini murni tugas Agen Analisis (kartu "Agen Analisis",
+laporan harian Telegram, laporan_24jam.txt). Pemakaian GPU per
+aplikasi dibaca dari fitur bawaan Windows 10 1709+; di Windows
+lebih lama daftar GPU menjelaskan penyebabnya sendiri.
+
 v1.14.2 - semua pesan ke bot Telegram kini menyebut nama PC-nya
 (siaga kesehatan kritis/pulih, tindakan Agen Perbaikan, pemasangan
 pembaruan, pesan percobaan; dulu hanya pesan alamat dan laporan
@@ -126,8 +137,10 @@ Fitur utama:
   suhu, GPU, baterai, jaringan/internet, lama menyala - dengan
   status SEHAT/WASPADA/KRITIS per komponen, diperiksa ulang tiap
   1 menit, dan siaga Telegram bila ada komponen yang kritis
-- Aplikasi terberat yang sedang berjalan, live tiap 2 detik, satu
-  baris per aplikasi (v1.14), plus rekap "Riwayat 24 Jam"
+- Aplikasi terberat yang sedang berjalan, live: tiga daftar -
+  Terberat CPU & Terbanyak RAM (tiap 2 detik) dan Terberat GPU
+  (tiap +-15 detik), satu baris per aplikasi (v1.14, diperluas
+  v1.14.3)
 - PIN opsional untuk mengamankan dashboard
 - Alamat PC otomatis dikirim ke bot Telegram setiap dinyalakan
   dan setiap alamat berubah (atur di config_telegram.txt);
@@ -166,7 +179,8 @@ Fitur utama:
   tidak bisa ditutup tetap digantikan instance baru; percobaan
   menyalakan sensor tidak berhenti di 3 kali (tiap ±1 jam)
 - Analisa 24 jam: aplikasi apa yang paling memberatkan CPU & RAM
-  (dashboard, laporan_24jam.txt, ringkasan harian ke Telegram)
+  (kartu "Agen Analisis" di dashboard, laporan_24jam.txt,
+  ringkasan harian ke Telegram)
 - Agen Perbaikan (v1.13): PC kritis diperbaiki sendiri -
   pangkas memori, turunkan prioritas, bersihkan file
   sementara, tutup program penyebab (bila diizinkan).
