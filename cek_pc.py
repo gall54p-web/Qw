@@ -2484,7 +2484,7 @@ def susun_kesehatan(st):
 #               3) baru setelah kritis bertahan 3 pemeriksaan dan
 #               diizinkan config: tutup program penyebabnya.
 #   CPU /  : 1) turunkan prioritas program penyebab beban; 2) bila
-n#   Suhu      tetap kritis: tutup programnya (bila diizinkan).
+#   Suhu      tetap kritis: tutup programnya (bila diizinkan).
 #   Disk   : bersihkan file sementara berumur > 7 hari (sehari
 #            sekali saja), laporkan berapa byte yang dibebaskan.
 # Proses sistem Windows, program pemantau ini sendiri, sensor suhu
@@ -3509,10 +3509,10 @@ class Monitor(threading.Thread):
 #  LANJUTAN PROGRAM: cek_pc_b.py (v1.10)
 # ==================================================================
 # Isi program yang panjang dibagi dua berkas supaya unduhan pembaruan
-tetap kecil dan andal: bagian inti ada di cek_pc.py (berkas ini) dan
-lanjutannya di cek_pc_b.py. Keduanya selalu diperbarui BERSAMA oleh
-sistem pembaruan; bagian kedua dimuat ke dalam namespace berkas ini,
-jadi perilaku programnya persis seperti berkas tunggal.
+# tetap kecil dan andal: bagian inti ada di cek_pc.py (berkas ini) dan
+# lanjutannya di cek_pc_b.py. Keduanya selalu diperbarui BERSAMA oleh
+# sistem pembaruan; bagian kedua dimuat ke dalam namespace berkas ini,
+# jadi perilaku programnya persis seperti berkas tunggal.
 def pastikan_cek_pc_b(berkas_b=None, paksa=False):
     """v1.10: unduh cek_pc_b.py bila belum ada - jembatan dari v1.9.
 
