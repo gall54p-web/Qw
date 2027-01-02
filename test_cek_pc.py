@@ -1097,7 +1097,6 @@ def tes_v1_12_2():
     urls = cek_pc.url_file("tes.txt", segarkan=True)
     assert all("segarkan=" not in u for u in urls[:2]), urls   # raw tetap polos
     assert "segarkan=" in urls[2] and "cdn.jsdelivr.net" in urls[2], urls
-
     kode_a = '__version__ = "9.9"\n'                    # versi baru di repo
     kode_b_lama = 'X = 1\n'                             # tanpa penanda = tua
     kode_b_baru = 'CEK_PC_B_VERSI = "9.9"\n'
@@ -1351,14 +1350,15 @@ def tes_v1_14():
 
     # ---- kartu dashboard: judul baru + jam pembaruan + (jumlah proses)
     #      + kartu Agen yang dulu hilang kini ada ----
+    # (kartu "Riwayat 24 Jam" milik v1.14 dihapus lagi di v1.14.3 -
+    #  pengecekannya ada di tes_v1_14_3)
     p = cek_pc.PAGE_HTML
     assert "Aplikasi Terberat" in p, "judul kartu berganti"
     assert 'id="pl-sub"' in p, "jam pembaruan tampil"
-    assert "Riwayat 24 Jam" in p, "kartu rata-rata diberi label riwayat"
     assert "'langsung '+jamSkrg()" in p               # jam pembaruan per 2 dtk
     assert "(p.n>1?' ('+p.n+')':'')" in p             # jumlah proses tertulis
     assert "renderAgen(d);" in p                      # agen analisis digambar
-    assert "var nc=d.ncpu||1" in p and "(r.avg/nc)" in p  # riwayat: % total PC
+    assert "var nc=(d&&d.ncpu)||1" in p and "avg/nc" in p  # agen: % total PC
     for elemen in ('id="agcpu"', 'id="agram"', 'id="ag-sub"',
                    'id="ag-cpu-judul"', 'id="ag-ram-judul"',
                    'id="card-agen1"', 'id="pb-badge"', 'id="pb-ringkas"',
@@ -1584,6 +1584,355 @@ def tes_v1_14_2():
     print("Cek fitur v1.14.2 (nama PC di semua pesan Telegram) lulus.")
 
 
+def tes_v1_14_3():
+    """v1.14.3: dua daftar live baru - "Terbanyak RAM" dan "Terberat
+    GPU" - serta kartu "Riwayat 24 Jam" dihapus dari dashboard karena
+    pencatatan & analisa beban 24 jam kini murni tugas Agen Analisis
+    (kartu "Agen Analisis", laporan harian Telegram, laporan_24jam.txt)."""
+    assert cek_pc.versi_tuple(cek_pc.__version__) >= (1, 14, 3), cek_pc.__version__
+
+    MB = 1048576
+
+    class ProsesPalsu:
+        def __init__(self, pid, nama, cpu, mem):
+            self.pid, self.cpu_v, self.mem_v = pid, cpu, mem
+            self.info = {"pid": pid, "name": nama}
+
+        def cpu_percent(self, interval=None):
+            return self.cpu_v
+
+        def memory_info(self):
+            class M:
+                rss = self.mem_v
+            return M()
+
+    # ---- 1) live_ram: bahan sama dengan read_processes, diurut menurut
+    #          RAM; maksimal 10 baris; tanpa bahan -> daftar kosong ----
+    daftar = [
+        ProsesPalsu(4, "chrome.exe", 30.0, 100 * MB),
+        ProsesPalsu(5, "chrome.exe", 20.0, 200 * MB),
+        ProsesPalsu(6, "ramhog.exe", 4.0, 900 * MB),   # CPU kecil, RAM besar
+        ProsesPalsu(7, "kecil.exe", 2.0, 5 * MB),
+    ]
+    for i in range(12):                                # >10 aplikasi
+        daftar.append(ProsesPalsu(100 + i, "app%d.exe" % i, 0.2, MB))
+    mon = cek_pc.Monitor.__new__(cek_pc.Monitor)
+    mon._ncpu = 2
+    mon._agregat_proses = {}
+    mon._live_apl = {}
+    asli_iter = cek_pc.psutil.process_iter
+    cek_pc.psutil.process_iter = lambda attrs=None, ad_value=None: iter(daftar)
+    try:
+        cpu = mon.read_processes()
+        ram = mon.live_ram()
+    finally:
+        cek_pc.psutil.process_iter = asli_iter
+    assert cpu[0]["name"] == "chrome", cpu          # daftar CPU tak berubah
+    # daftar RAM dipimpin pemakan memori terbesar, bukan pemakan CPU
+    assert ram[0]["name"] == "ramhog" and ram[0]["mem"] == 900 * MB, ram
+    assert set(ram[0]) == {"name", "cpu", "mem", "n"}, ram[0]
+    assert ram[0]["cpu"] == 2.0, ram                 # 4.0 / 2 inti
+    assert ram[1]["name"] == "chrome" and ram[1]["n"] == 2, ram
+    assert len(ram) == 5, len(ram)          # v1.14.3: RAM & GPU 5 teratas
+    # Monitor tanpa bahan (mis. baru menyala) -> daftar kosong, bukan error
+    mon2 = cek_pc.Monitor.__new__(cek_pc.Monitor)
+    assert mon2.live_ram() == [] and mon2.live_gpu() == []
+
+    # ---- 2) baca_gpu_proses: agregasi per aplikasi dari counter GPU
+    #          Engine; beberapa mesin GPU dijumlah; maksimal 100%;
+    #          PID mati / pid 0 / nilai nyaris nol dilewati ----
+    if not cek_pc.IS_WINDOWS:                        # PC uji ini Linux
+        h0 = cek_pc.baca_gpu_proses()
+        assert h0["apl"] == {} and "1709" in h0["catatan"], h0
+    asli_ps_json = cek_pc.ps_json
+    asli_iswin = cek_pc.IS_WINDOWS
+    cek_pc.IS_WINDOWS = True
+    cek_pc.ps_json = lambda cmd, timeout=4.0: [
+        {"InstanceName": "pid_4_luid_0x0_0x1_phys_0_eng_0_engtype_3D",
+         "CookedValue": 40.0},
+        {"InstanceName": "pid_4_luid_0x0_0x1_phys_0_eng_1_engtype_VideoDecode",
+         "CookedValue": 20.0},     # mesin lain dari PID sama -> dijumlah
+        {"InstanceName": "pid_9_luid_0x0_0x1_phys_0_eng_0_engtype_3D",
+         "CookedValue": 250.0},    # > 100 -> dipotong jadi 100
+        {"InstanceName": "pid_777_luid_0x0_0x1_phys_0_eng_0_engtype_3D",
+         "CookedValue": 10.0},     # PID sudah mati -> dilewati
+        {"InstanceName": "pid_0_luid_0x0_0x1_phys_0_eng_0_engtype_3D",
+         "CookedValue": 5.0},      # pid 0 -> dilewati
+        {"InstanceName": "pid_5_luid_0x0_0x1_phys_0_eng_0_engtype_Copy",
+         "CookedValue": 0.01},     # terlalu kecil -> dilewati
+    ]
+    cek_pc.psutil.process_iter = lambda attrs=None, ad_value=None: iter([
+        ProsesPalsu(4, "Game.exe", 0.0, MB),
+        ProsesPalsu(9, "BESAR.exe", 0.0, MB),        # kapital -> kunci kecil
+        ProsesPalsu(5, "dwm.exe", 0.0, MB),
+    ])
+    try:
+        h = cek_pc.baca_gpu_proses()
+    finally:
+        cek_pc.ps_json = asli_ps_json
+        cek_pc.IS_WINDOWS = asli_iswin
+        cek_pc.psutil.process_iter = asli_iter
+    assert h["catatan"] == "" and h["t"] > 0, h
+    apl = h["apl"]
+    assert apl["game"] == ["Game", 60.0, 1], apl      # 40 + 20 satu aplikasi
+    assert apl["besar"] == ["BESAR", 100.0, 1], apl   # 250 dipotong 100
+    assert set(apl) == {"game", "besar"}, apl         # sisanya dilewati
+
+    # counter terbaca tapi semua nyaris nol -> catatan yang menjelaskan
+    cek_pc.ps_json = lambda cmd, timeout=4.0: [
+        {"InstanceName": "pid_4_luid_x_eng_0_engtype_3D", "CookedValue": 0.0}]
+    cek_pc.IS_WINDOWS = True
+    try:
+        h = cek_pc.baca_gpu_proses()
+    finally:
+        cek_pc.ps_json = asli_ps_json
+        cek_pc.IS_WINDOWS = asli_iswin
+    assert h["apl"] == {} and h["catatan"], h
+
+    # ---- 3) live_gpu: diurut menurut GPU, 5 teratas, jam ikut terkirim ----
+    mon._gpu = {"t": 1790000000.0,
+                "apl": {"game": ["Game", 88.7, 2],
+                        "video": ["Video", 30.2, 1],
+                        "dwm": ["dwm", 1.5, 1],
+                        "a4": ["a4", 1.2, 1], "a5": ["a5", 1.1, 1],
+                        "a6": ["a6", 1.0, 1]},
+                "catatan": ""}
+    g = mon.live_gpu()
+    assert g[0] == {"name": "Game", "gpu": 88.7, "n": 2}, g
+    assert len(g) == 5 and g[-1]["name"] == "a5", g   # 5 teratas saja
+    mon._gpu = {"t": 0.0, "apl": {}, "catatan": "tidak terbaca - ..."}
+    assert mon.live_gpu() == []
+
+    # ---- 4) gpu_loop: hasil pembacaan tersimpan; pembacaan gagal TIDAK
+    #          menghapus data yang masih segar (< 90 detik) ----
+    m = cek_pc.Monitor()
+
+    class Berhenti(Exception):
+        pass
+
+    panggil = {"n": 0}
+
+    def baca_palsu():
+        panggil["n"] += 1
+        if panggil["n"] == 1:
+            return {"t": time.time(), "apl": {"game": ["Game", 5.0, 1]},
+                    "catatan": ""}
+        if panggil["n"] == 2:
+            return {"t": time.time(), "apl": {},
+                    "catatan": "tidak terbaca"}   # gagal, data lama segar
+        raise Berhenti()
+
+    tidur = {"n": 0}
+
+    def tidur_palsu(d):
+        tidur["n"] += 1
+        if tidur["n"] >= 2:      # berhenti setelah dua putaran pembacaan
+            raise Berhenti()
+
+    asli_baca = cek_pc.baca_gpu_proses
+    asli_sleep = time.sleep
+    try:
+        cek_pc.baca_gpu_proses = baca_palsu
+        time.sleep = tidur_palsu
+        try:
+            m.gpu_loop()
+        except Berhenti:
+            pass
+        assert panggil["n"] == 2, panggil
+        assert m._gpu["apl"] == {"game": ["Game", 5.0, 1]}, m._gpu
+    finally:
+        cek_pc.baca_gpu_proses = asli_baca
+        time.sleep = asli_sleep
+
+    # ---- 5) _tick mengirim semua daftar live + info GPU ----
+    m2 = cek_pc.Monitor()
+    m2._tick()
+    for k in ("processes", "proses_ram", "proses_gpu", "gpu_catatan",
+              "gpu_ts"):
+        assert k in m2.state, k
+    assert isinstance(m2.state["gpu_catatan"], str), m2.state
+    for k in ("proses_ram", "proses_gpu"):
+        assert isinstance(m2.state[k], list) and len(m2.state[k]) <= 5, \
+            m2.state[k]
+
+    # ---- 5b) agen perbaikan pintar: pemakaian aplikasi tercatat ----
+    now = time.time()
+    hari = time.strftime("%Y-%m-%d")
+    data = cek_pc.pemakaian_baru()
+    cek_pc.pemakaian_catat(data, "Game.EXE", now)           # kunci jadi kecil
+    cek_pc.pemakaian_catat(data, "game.exe", now)           # hari sama: 2 menit
+    cek_pc.pemakaian_catat(data, "game.exe", now, menit=0)  # sentuh saja
+    d = data["game.exe"]
+    assert sum(d["menit"].values()) == 2 and d["terakhir"] == now, d
+    cek_pc.pemakaian_catat(data, "", now)                   # nama kosong: abaikan
+    assert "" not in data, data
+    hari_tua = time.strftime("%Y-%m-%d", time.localtime(now - 20 * 86400))
+    data["lama.exe"] = {"menit": {hari_tua: 60}, "terakhir": 0.0}
+    asli_pem = cek_pc.PEMAKAIAN_FILE
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            cek_pc.PEMAKAIAN_FILE = os.path.join(tmp, "pemakaian.json")
+            cek_pc.pemakaian_simpan(data)
+            muat = cek_pc.pemakaian_buka()
+            assert muat["game.exe"]["menit"] == {hari: 2}, muat
+            assert not muat["lama.exe"]["menit"], muat   # hari tua dibuang
+    finally:
+        cek_pc.PEMAKAIAN_FILE = asli_pem
+
+    # ---- 5c) klasifikasi: masih dipakai / rutin / jarang ----
+    mon3 = cek_pc.Monitor.__new__(cek_pc.Monitor)
+    kemarin = time.strftime("%Y-%m-%d", time.localtime(now - 86400))
+    mon3.pemakaian = {
+        "kerja.exe": {"menit": {hari: 40}, "terakhir": now - 60},
+        "game.exe": {"menit": {hari: 35}, "terakhir": now - 4 * 3600},
+        "sekali.exe": {"menit": {hari: 3}, "terakhir": now - 4 * 3600},
+        "duahari.exe": {"menit": {hari: 6, kemarin: 6},
+                        "terakhir": now - 5 * 3600},
+        "fokus.exe": {"menit": {hari: 2}, "terakhir": now - 4 * 3600},
+    }
+    mon3._fokus_nama = "fokus.exe"
+    assert mon3.app_baru_dipakai("kerja.exe")            # < 3,5 jam lalu
+    assert mon3.app_baru_dipakai("FOKUS.EXE")            # jendela aktif sekarang
+    assert not mon3.app_baru_dipakai("game.exe")         # sudah 4 jam tidak dipakai
+    assert not mon3.app_baru_dipakai("takdikenal.exe")   # tanpa data
+    assert mon3.app_rutin("kerja.exe")                   # 40 menit total
+    assert mon3.app_rutin("duahari.exe")                 # 2 hari berbeda
+    assert mon3.app_rutin("takdikenal.exe")              # tanpa data: anggap rutin
+    assert not mon3.app_rutin("sekali.exe")              # 3 menit sehari: jarang
+    assert not mon3.app_rutin("fokus.exe")               # 2 menit: jarang
+
+    # ---- 5d) gerbang _pb_boleh_tutup ----
+    mon3.perbaikan = {"tutup_program": True, "ditutup": 0, "jumlah": 0,
+                      "riwayat": []}
+    mon3._pb_tutup_nama = {}
+    mon3._pb_ditolak = {}
+    mon3._pb_setuju = None
+    mon3._pb_aksi_t = 0.0
+    cfg = {"tutup_program": "on"}
+    izin, sebab, minta = mon3._pb_boleh_tutup("kerja.exe", cfg)
+    assert not izin and not minta and "masih dipakai" in sebab, (izin, sebab, minta)
+    izin, sebab, minta = mon3._pb_boleh_tutup("sekali.exe", cfg)
+    assert izin and not minta and sebab == "", (izin, sebab, minta)   # jarang
+    izin, sebab, minta = mon3._pb_boleh_tutup("game.exe", cfg)
+    assert not izin and minta, (izin, sebab, minta)                   # rutin -> izin Telegram
+    mon3._pb_ditolak["game.exe"] = now - 3600                         # ditolak 1 jam lalu
+    izin, sebab, minta = mon3._pb_boleh_tutup("game.exe", cfg)
+    assert not izin and not minta and "ditolak" in sebab, (izin, sebab, minta)
+    mon3._pb_ditolak = {}
+    mon3._pb_setuju = {"nama": "x.exe", "selesai": False}             # masih menunggu
+    izin, sebab, minta = mon3._pb_boleh_tutup("game.exe", cfg)
+    assert not izin and not minta and "menunggu" in sebab, (izin, sebab, minta)
+    mon3._pb_setuju = None
+    mon3.perbaikan["ditutup"] = cek_pc.PERBAIKAN_TUTUP_MAKS           # batas harian
+    izin, sebab, minta = mon3._pb_boleh_tutup("sekali.exe", cfg)
+    assert not izin and not minta and "batas harian" in sebab, (izin, sebab, minta)
+    mon3.perbaikan["ditutup"] = 0
+    mon3.perbaikan["tutup_program"] = False                           # dimatikan config
+    izin, sebab, minta = mon3._pb_boleh_tutup("sekali.exe", cfg)
+    assert not izin and not minta and "config" in sebab, (izin, sebab, minta)
+    mon3.perbaikan["tutup_program"] = True
+
+    # ---- 5e) minta izin lewat Telegram + jawaban TIDAK / YA ----
+    terkirim = []
+    asli_kirim = cek_pc.kirim_telegram
+    asli_semua = cek_pc.cari_semua_pid
+    asli_tutup = cek_pc.tutup_proses
+    diputuskan = []
+    try:
+        cek_pc.kirim_telegram = lambda t: terkirim.append(t) or True
+        cek_pc.cari_semua_pid = lambda nama: [111, 222]
+        cek_pc.tutup_proses = lambda pid: diputuskan.append(pid) or True
+        mon3._pb_minta_setuju("game.exe", "RAM 96% - uji")
+        assert len(terkirim) == 1, terkirim
+        for kata in ("YA", "TIDAK", "game.exe", "AGEN PERBAIKAN", "30 menit"):
+            assert kata in terkirim[0], kata            # penjelasan lengkap
+        assert mon3._pb_setuju["nama"] == "game.exe", mon3._pb_setuju
+        mon3._pb_jawab_setuju(False)                     # -> DITOLAK
+        assert mon3._pb_setuju["selesai"] and "game.exe" in mon3._pb_ditolak
+        assert len(terkirim) == 2 and "dibiarkan" in terkirim[1], terkirim
+        mon3._pb_minta_setuju("game.exe", "RAM 96% - uji")
+        mon3._pb_jawab_setuju(True)                      # -> disetujui
+        assert diputuskan == [111, 222], diputuskan      # semua prosesnya
+        assert mon3.perbaikan["ditutup"] == 1, mon3.perbaikan
+        assert "disetujui" in mon3.perbaikan["riwayat"][0]["tindakan"], \
+            mon3.perbaikan["riwayat"]
+        # izin gagal terkirim -> tidak ada permintaan yang menggantung
+        terkirim[:] = []
+        cek_pc.kirim_telegram = lambda t: False
+        mon3._pb_setuju = None
+        mon3._pb_minta_setuju("game.exe", "RAM 96% - uji")
+        assert mon3._pb_setuju is None
+    finally:
+        cek_pc.kirim_telegram = asli_kirim
+        cek_pc.cari_semua_pid = asli_semua
+        cek_pc.tutup_proses = asli_tutup
+
+    # ---- 5f) setuju_poll: hanya jawaban baru dari chat yang benar ----
+    mon3._pb_setuju = {"nama": "game.exe", "ts": now, "selesai": False,
+                       "alasan": "uji"}
+    mon3._pb_setuju_offset = 0
+    mon3._pb_ditolak = {}
+    asli_TG = dict(cek_pc.TG)
+    asli_getupd = cek_pc.telegram_getupdates
+
+    def getupdates_palsu(token, offset=0, timeout=0):
+        return {"result": [
+            {"update_id": 7, "message": {"date": now - 100,
+                                         "chat": {"id": 12345}, "text": "YA"}},
+            {"update_id": 8, "message": {"date": now + 10,
+                                         "chat": {"id": 999}, "text": "YA"}},
+            {"update_id": 9, "message": {"date": now + 10,
+                                         "chat": {"id": 12345},
+                                         "text": "tidak"}}]}
+    try:
+        cek_pc.TG.update(on=True, siap=True, token="t", chat="12345")
+        cek_pc.telegram_getupdates = getupdates_palsu
+        mon3.setuju_poll()
+        # pesan lama & chat salah dilewati; "tidak" dari chat benar dipakai
+        assert mon3._pb_setuju_offset == 10, mon3._pb_setuju_offset
+        assert mon3._pb_setuju["selesai"], mon3._pb_setuju
+        assert "game.exe" in mon3._pb_ditolak, mon3._pb_ditolak
+        # hangus tanpa jawaban 30 menit -> tidak ditutup, tanpa bertanya lagi
+        mon3._pb_setuju = {"nama": "game.exe", "ts": now - 31 * 60,
+                           "selesai": False}
+        mon3._pb_ditolak = {}
+        mon3.setuju_poll()
+        assert mon3._pb_setuju["selesai"] and not mon3._pb_ditolak
+    finally:
+        cek_pc.telegram_getupdates = asli_getupd
+        cek_pc.TG.clear(); cek_pc.TG.update(asli_TG)
+
+    # ---- 6) dashboard: tiga daftar live ada, kartu riwayat hilang,
+    #          Agen Analisis tetap digambar dari /api/analisa ----
+    p = cek_pc.PAGE_HTML
+    for elemen in ('id="plist"', 'id="plram"', 'id="plgpu"',
+                   'id="plram-judul"', 'id="plgpu-judul"',
+                   'id="agcpu"', 'id="agram"', 'id="ag-sub"'):
+        assert elemen in p, "kartu live/agen kurang " + elemen
+    assert "Riwayat 24 Jam" not in p, "kartu riwayat harusnya dihapus"
+    for hilang in ('id="ancpu"', 'id="anram"', 'id="an-sub"'):
+        assert hilang not in p, "sisa kartu riwayat: " + hilang
+    assert "s.proses_ram" in p and "s.proses_gpu" in p, "daftar baru digambar"
+    assert "gpu_catatan" in p and "jamDari(" in p, "catatan & jam GPU tampil"
+    assert "renderAgen(d);" in p and "/api/analisa" in p, "agen tetap ada"
+
+    # pencatatan 24 jam (bahan Agen Analisis) tidak berubah
+    d = cek_pc.analisa_baru()
+    cek_pc.analisa_catat(d, {"tes.exe": {"cpu": 5.0, "mem": 123}},
+                         time.time())
+    r = cek_pc.analisa_ringkas(d, time.time())
+    assert r["cpu"] and r["cpu"][0]["name"] == "tes.exe", r
+
+    # ---- 7) pasangan berkas seumur ----
+    folder = os.path.dirname(os.path.abspath(cek_pc.__file__))
+    with open(os.path.join(folder, "cek_pc_b.py"), encoding="utf-8") as f:
+        v_b = cek_pc.versi_b_dari_kode(f.read())
+    assert cek_pc.versi_tuple(v_b) >= (1, 14, 3), v_b
+
+    print("Cek fitur v1.14.3 (RAM & GPU live, riwayat 24 jam milik agen) "
+          "lulus.")
+
+
 def main():
     assert cek_pc.suhu_dari_lhm(DATA) == HARAPAN, cek_pc.suhu_dari_lhm(DATA)
 
@@ -1685,6 +2034,7 @@ def main():
     tes_v1_14()
     tes_v1_14_1()
     tes_v1_14_2()
+    tes_v1_14_3()
     print("Semua cek lulus.")
 
 
