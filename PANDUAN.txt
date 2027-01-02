@@ -1,5 +1,5 @@
 ======================================================================
-  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.14.2)
+  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.14.3)
 ======================================================================
 
 APA INI?
@@ -9,6 +9,34 @@ suhu, jaringan, dan aplikasi paling berat) pada sebuah halaman
 web. Halaman itu bisa dibuka lewat Safari di iPhone, baik saat
 iPhone berada di Wi-Fi yang sama dengan PC, maupun dari mana
 saja lewat internet (mode tunnel).
+
+BARU DI VERSI 1.14.3  (RAM & GPU live; riwayat 24 jam kini murni tugas Agen Analisis)
+----------------------------------------------------------------------------------
+1. KARTU "APLIKASI TERBERAT" KINI TIGA DAFTAR LIVE
+   Di bawah daftar "Terberat CPU" yang sudah ada sejak v1.14, kini
+   ada dua daftar baru yang sama-sama hidup:
+   - "Terbanyak RAM" : aplikasi yang paling banyak memakan memori
+     saat ini - langsung terlihat siapa yang membuat RAM penuh.
+   - "Terberat GPU"  : aplikasi yang paling banyak memakai kartu
+     grafis (GPU) saat ini - berguna saat main game, editing video,
+     atau PC terasa berat padahal CPU-nya santai.
+   Daftar CPU dan RAM diperbarui tiap 2 detik. Daftar GPU tiap
+   +-15 detik (pembacaannya lebih berat; jam pembacaannya tertulis
+   di judul daftarnya supaya jelas tetap hidup).
+
+2. KARTU "RIWAYAT 24 JAM" DIHAPUS DARI DASHBOARD
+   Dashboard kini murni menampilkan keadaan SEKARANG. Pencatatan
+   dan analisa beban sepanjang 24 jam sepenuhnya ditangani Agen
+   Analisis: kartu "Agen Analisis" (kenapa program terberat jadi
+   seberat itu), laporan harian Telegram jam 20:00, dan file
+   laporan_24jam.txt. Data yang dicatat tidak berkurang - hanya
+   tampilannya di dashboard yang dirapikan.
+
+3. CATATAN TENTANG DAFTAR GPU
+   Pemakaian GPU per aplikasi dibaca dari fitur bawaan Windows 10
+   versi 1709 (Fall Creators Update) ke atas. Di Windows lebih lama,
+   daftar "Terberat GPU" menuliskan penyebabnya sendiri; daftar CPU
+   dan RAM tetap jalan normal.
 
 BARU DI VERSI 1.14.2  (nama PC di setiap pesan Telegram)
 ----------------------------------------------------------------------------------
@@ -562,8 +590,9 @@ ANALISA 24 JAM (v1.3)
 Program mencatat beban CPU dan RAM setiap aplikasi sepanjang waktu,
 lalu merangkum 24 jam terakhir. Hasilnya ada di tiga tempat:
 
-  1. Dashboard         : bagian "Riwayat 24 Jam" (diperbarui tiap
-                         1 menit)
+  1. Dashboard         : kartu "Agen Analisis" (diperbarui tiap
+                         5 menit; sejak v1.14.3 kartu inilah satu-
+                         satunya tampilan 24 jam di dashboard)
   2. laporan_24jam.txt : file di folder program (diperbarui tiap
                          5 menit)
   3. Telegram          : ringkasan harian otomatis, dikirim sekali
@@ -608,9 +637,14 @@ INFO YANG DITAMPILKAN
 - Grafik     : tren CPU dan RAM 24 jam terakhir (bisa diperinci
                60 menit; satu titik 24 jam = rata-rata per menit)
 - Proses     : aplikasi terberat yang sedang berjalan SAAT INI,
-               live tiap 2 detik, satu baris per aplikasi (v1.14)
-- Riwayat 24 jam: aplikasi paling memberatkan CPU & RAM
-                   sepanjang hari (rata-rata dan puncak)
+               live - tiga daftar: Terberat CPU & Terbanyak RAM
+               (tiap 2 detik) dan Terberat GPU (tiap +-15 detik),
+               satu baris per aplikasi (v1.14 & v1.14.3)
+- Riwayat 24 jam: aplikasi paling memberatkan CPU & RAM sepanjang
+                   hari (rata-rata dan puncak) - sejak v1.14.3
+                   ditampilkan Agen Analisis saja (kartu "Agen
+                   Analisis", laporan harian Telegram, dan
+                   laporan_24jam.txt)
 
 
 CATATAN SUHU
