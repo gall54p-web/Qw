@@ -1478,6 +1478,112 @@ def tes_v1_14_1():
     print("Cek fitur v1.14.1 (versi baru selalu terdeteksi) lulus.")
 
 
+def tes_v1_14_2():
+    """v1.14.2: SEMUA pesan Telegram menyebut nama PC pengirimnya.
+
+    Bila beberapa PC memakai bot yang sama, pesan tanpa nama tidak
+    ketahuan asalnya. Dulu hanya pesan alamat & laporan harian yang
+    menyebut nama; kini juga siaga kesehatan, tindakan Agen
+    Perbaikan, pemasangan pembaruan, dan pesan percobaan."""
+    assert cek_pc.versi_tuple(cek_pc.__version__) >= (1, 14, 2), cek_pc.__version__
+
+    nama = cek_pc.tag_nama()
+    assert isinstance(nama, str) and nama.strip(), nama   # selalu berisi
+
+    # ---- 1) pesan alamat & pesan mulai (termasuk saat state kosong) ----
+    assert nama in cek_pc.pesan_alamat("192.168.1.5")
+    assert nama in cek_pc.pesan_mulai({}, "192.168.1.5")   # state kosong
+    assert "PC-KU" in cek_pc.pesan_mulai(
+        {"hostname": "PC-KU", "os": "uji"}, "192.168.1.5")
+
+    terkirim = []
+    asli_TG = dict(cek_pc.TG)
+    asli_kirim = cek_pc.kirim_telegram
+    asli_mon = cek_pc.MONITOR
+    try:
+        cek_pc.kirim_telegram = lambda t: terkirim.append(t) or True
+        cek_pc.TG.update(on=True, siap=True, token="t", chat="1",
+                         err="", err_time=0.0, ok_time=0.0,
+                         sehat_t=0.0, sehat_pulih=True)
+
+        # ---- 2) pesan percobaan (telegram_test) ----
+        terkirim[:] = []
+        assert cek_pc.telegram_test() == 0
+        assert nama in terkirim[0], terkirim
+
+        # ---- 3) siaga kesehatan: kritis lalu pulih ----
+        class MonitorPalsu:
+            kesehatan = {"status": "crit",
+                         "komponen": [{"nama": "RAM", "status": "crit",
+                                       "teks": "95%", "catatan": "penuh"}]}
+        cek_pc.MONITOR = MonitorPalsu()
+        terkirim[:] = []
+        cek_pc.telegram_siaga_kesehatan()
+        assert nama in terkirim[0] and "KRITIS" in terkirim[0], terkirim
+        MonitorPalsu.kesehatan = {"status": "ok",
+                                  "komponen": [{"nama": "RAM", "status": "ok",
+                                                "teks": "40%", "catatan": ""}]}
+        cek_pc.telegram_siaga_kesehatan()   # pulih -> kabari sekali
+        assert len(terkirim) == 2 and nama in terkirim[1], terkirim
+
+        # ---- 4) Agen Perbaikan: tindakan menyebut nama ----
+        mon = cek_pc.Monitor.__new__(cek_pc.Monitor)   # tanpa __init__
+        mon.perbaikan = {"jumlah": 0, "ditutup": 0, "riwayat": []}
+        mon._pb_aksi_t = 0.0
+        terkirim[:] = []
+        mon._pb_catat("tindakan uji", "uji: detail tindakan")
+        assert nama in terkirim[0] and "AGEN PERBAIKAN" in terkirim[0], terkirim
+        assert mon.perbaikan["jumlah"] == 1, mon.perbaikan
+
+        # ---- 5) update_loop: pesan "memasang pembaruan" ----
+        class Berhenti(Exception):
+            pass
+
+        tidur = {"n": 0}
+
+        def tidur_palsu(d):
+            tidur["n"] += 1
+            if tidur["n"] >= 2:      # jeda 6 jam -> hentikan uji di sini
+                raise Berhenti()
+
+        asli = {"UPDATE_DELAY": cek_pc.UPDATE_DELAY,
+                "cek_versi_baru": cek_pc.cek_versi_baru,
+                "terapkan_pembaruan": cek_pc.terapkan_pembaruan,
+                "_sudah_dipasang": cek_pc._sudah_dipasang}
+        asli_sleep = time.sleep
+        try:
+            cek_pc.UPDATE_DELAY = 0.0
+            cek_pc.cek_versi_baru = lambda: "9.9"
+            cek_pc.terapkan_pembaruan = lambda v: True
+            time.sleep = tidur_palsu
+            terkirim[:] = []
+            try:
+                cek_pc.update_loop()
+            except Berhenti:
+                pass
+            assert terkirim and nama in terkirim[0] and "9.9" in terkirim[0], \
+                terkirim
+        finally:
+            cek_pc.UPDATE_DELAY = asli["UPDATE_DELAY"]
+            cek_pc.cek_versi_baru = asli["cek_versi_baru"]
+            cek_pc.terapkan_pembaruan = asli["terapkan_pembaruan"]
+            cek_pc._sudah_dipasang = asli["_sudah_dipasang"]
+            time.sleep = asli_sleep
+    finally:
+        cek_pc.kirim_telegram = asli_kirim
+        cek_pc.MONITOR = asli_mon
+        cek_pc.TG.clear(); cek_pc.TG.update(asli_TG)
+
+    # ---- 6) laporan harian: judulnya memakai nama yang sama ----
+    m = cek_pc.Monitor()
+    assert m.hostname == nama, (m.hostname, nama)
+    r = {"jam": 2, "cpu": [{"name": "a.exe", "avg": 1.0, "puncak": 2.0,
+                            "aktif": 1}], "ram": []}
+    assert ("Laporan 24 jam - %s" % nama) in cek_pc.analisa_teks(r, m.hostname)
+
+    print("Cek fitur v1.14.2 (nama PC di semua pesan Telegram) lulus.")
+
+
 def main():
     assert cek_pc.suhu_dari_lhm(DATA) == HARAPAN, cek_pc.suhu_dari_lhm(DATA)
 
@@ -1578,6 +1684,7 @@ def main():
     tes_v1_13()
     tes_v1_14()
     tes_v1_14_1()
+    tes_v1_14_2()
     print("Semua cek lulus.")
 
 
