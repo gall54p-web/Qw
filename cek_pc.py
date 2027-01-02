@@ -21,6 +21,44 @@ CARA PAKAI
   Periksa hubungan ke repo       : python cek_pc.py --cek-github
   Tes kirim pesan Telegram       : python cek_pc.py --telegram-test
 
+BARU DI VERSI 1.14.3 (RAM & GPU live; riwayat 24 jam kini murni
+----------------------------------------------------------------------
+  - KARTU "APLIKASI TERBERAT" KINI TIGA DAFTAR LIVE. Di bawah
+    daftar "Terberat CPU" yang sudah ada sejak v1.14, kini ada dua
+    daftar baru yang juga hidup: "Terbanyak RAM" (aplikasi yang
+    paling banyak memakan memori saat ini) dan "Terberat GPU"
+    (aplikasi yang paling banyak memakai kartu grafis - terlihat
+    saat main game, editing video, atau PC terasa berat padahal
+    CPU-nya santai). CPU & RAM diperbarui tiap 2 detik, GPU tiap
+    +-15 detik (pembacaannya lebih berat, jam pembacaannya tertulis
+    di kartu). Daftar CPU memuat 10 aplikasi; daftar RAM dan GPU
+    masing-masing 5 teratas.
+  - KARTU "RIWAYAT 24 JAM" DIHAPUS DARI DASHBOARD. Dashboard kini
+    murni menampilkan keadaan SEKARANG. Pencatatan dan analisa
+    beban sepanjang 24 jam sepenuhnya ditangani Agen Analisis:
+    kartu "Agen Analisis" (kenapa program terberat jadi seberat
+    itu), laporan harian Telegram jam 20:00, dan laporan_24jam.txt.
+    Data yang dicatat tidak berkurang - hanya tampilannya di
+    dashboard yang dirapikan.
+  - AGEN PERBAIKAN KINI PINTAR MEMILIH PROGRAM YANG BOLEH DITUTUP.
+    Dulu ia bisa menutup program yang sedang Anda kerjakan begitu
+    PC kritis 3 menit. Sekarang: (1) program yang MASIH DIPAKAI
+    (jendelanya sedang aktif, atau dipakai dalam 3,5 jam terakhir)
+    TIDAK PERNAH ditutup - paling jauh memorinya dipangkas dan
+    prioritasnya diturunkan; (2) program yang jarang dipakai /
+    bukan rutinitas boleh ditutup sendiri seperti biasa; (3) program
+    RUTIN (dipakai >= 30 menit seluruhnya, atau di >= 2 hari
+    berbeda) hanya boleh ditutup setelah Anda MENYETUJUI lewat
+    Telegram - agen mengirim penjelasannya (program apa, kenapa,
+    kapan terakhir dipakai), Anda balas YA untuk mengizinkan atau
+    TIDAK untuk menolak. Tanpa jawaban dalam 30 menit: tidak
+    ditutup. Penolakan diingat 6 jam (tidak ditanya ulang terus).
+    Pemakaian program dicatat otomatis di pemakaian_aplikasi.json.
+  - Pemakaian GPU per aplikasi dibaca dari performance counter
+    bawaan Windows 10 versi 1709 (Fall Creators Update) ke atas.
+    Di Windows lebih lama daftar "Terberat GPU" menuliskan
+    penyebabnya sendiri; daftar CPU dan RAM tetap jalan normal.
+
 BARU DI VERSI 1.14.2 (nama PC di setiap pesan Telegram)
 ----------------------------------------------------------------------
   - SEMUA pesan yang dikirim ke bot Telegram kini menyebut NAMA PC
@@ -188,158 +226,158 @@ BARU DI VERSI 1.11 (fitur LAN pusat/anak dihapus kembali)
 BARU DI VERSI 1.10 (LHM dari folder lain tidak lagi membuat crash; fitur LAN-nya dihapus di v1.11)
 ----------------------------------------------------------------------
   - LHM DARI FOLDER LAIN TIDAK LAGI MEMBUAT CRASH. Bila
-  LibreHardwareMonitor sedang berjalan dari folder lain sementara
-  foldernya belum ada di folder program, MULAI_CEK_PC.bat dulu
-  berhenti total dengan error FileNotFoundError - kini file sensor
-  disiapkan dulu, LHM lama dihentikan bila bisa (bila tidak, port
-  sensor otomatis pindah), lalu instance baru dinyalakan.
+    LibreHardwareMonitor sedang berjalan dari folder lain sementara
+    foldernya belum ada di folder program, MULAI_CEK_PC.bat dulu
+    berhenti total dengan error FileNotFoundError - kini file sensor
+    disiapkan dulu, LHM lama dihentikan bila bisa (bila tidak, port
+    sensor otomatis pindah), lalu instance baru dinyalakan.
 
 BARU DI VERSI 1.9  (perbaikan: gagal kirim ke Telegram karena sertifikat SSL)
 --------------------------------------------------------------------------------
   - GAGAL KIRIM "CERTIFICATE_VERIFY_FAILED ... self-signed certificate in
-  certificate chain". Sebagian jaringan (kantor, sekolah, hotspot,
-  maupun antivirus yang memeriksa HTTPS) menyisipkan sertifikat
-  buatan sendiri di tiap koneksi HTTPS, sehingga Python menolak
-  mengirim apa pun dan bot Telegram diam padahal internetnya sehat.
-  Sekarang pengiriman otomatis dicoba ulang tanpa pemeriksaan
-  sertifikat (dicatat di log; koneksi tetap terenkripsi HTTPS, hanya
-  keaslian sertifikatnya tidak bisa diperiksa pada jaringan itu) -
-  berlaku juga untuk pendengaran chat_id baru, unduhan file sensor/
-  cloudflared, dan pembaruan otomatis. Keadaan itu diingat selama
-  program jalan, jadi hanya percobaan pertama yang dua kali.
+    certificate chain". Sebagian jaringan (kantor, sekolah, hotspot,
+    maupun antivirus yang memeriksa HTTPS) menyisipkan sertifikat
+    buatan sendiri di tiap koneksi HTTPS, sehingga Python menolak
+    mengirim apa pun dan bot Telegram diam padahal internetnya sehat.
+    Sekarang pengiriman otomatis dicoba ulang tanpa pemeriksaan
+    sertifikat (dicatat di log; koneksi tetap terenkripsi HTTPS, hanya
+    keaslian sertifikatnya tidak bisa diperiksa pada jaringan itu) -
+    berlaku juga untuk pendengaran chat_id baru, unduhan file sensor/
+    cloudflared, dan pembaruan otomatis. Keadaan itu diingat selama
+    program jalan, jadi hanya percobaan pertama yang dua kali.
   - PC KANTOR BISA TETAP TERPERIKSA PENUH: simpan sertifikat akar
-  jaringan (dari IT kantor) sebagai file CA_SERTIFIKAT.pem di
-  folder program - sertifikatnya ikut dipercaya dan pemeriksaan
-  sertifikat jalan normal (lihat PANDUAN.txt).
+    jaringan (dari IT kantor) sebagai file CA_SERTIFIKAT.pem di
+    folder program - sertifikatnya ikut dipercaya dan pemeriksaan
+    sertifikat jalan normal (lihat PANDUAN.txt).
 
 BARU DI VERSI 1.8  (perbaikan: bot Telegram diam di satu PC, suhu mati di PC lain)
 --------------------------------------------------------------------------------
   - BOT YANG DIAM KARENA config_telegram.txt. Ternyata config yang disimpan
-  dengan Notepad bisa berawalan tanda BOM (disimpan sebagai "UTF-8 with
-  BOM" / "Unicode") sehingga token & chat_id-nya tidak terbaca - bot
-  diam total tanpa pesan apa pun. Sekarang semua format simpanan
-  Notepad terbaca benar.
+    dengan Notepad bisa berawalan tanda BOM (disimpan sebagai "UTF-8 with
+    BOM" / "Unicode") sehingga token & chat_id-nya tidak terbaca - bot
+    diam total tanpa pesan apa pun. Sekarang semua format simpanan
+    Notepad terbaca benar.
   - BOT LANGSUNG AKTIF TANPA RESTART. Dulu token/chat_id hanya dibaca
-  sekali saat program menyala; bila config diisi SETELAH program
-  jalan, bot tetap diam sampai di-restart. Sekarang perubahan
-  config_telegram.txt terbaca otomatis (dicek tiap 15 detik).
+    sekali saat program menyala; bila config diisi SETELAH program
+    jalan, bot tetap diam sampai di-restart. Sekarang perubahan
+    config_telegram.txt terbaca otomatis (dicek tiap 15 detik).
   - PC YANG BUTUH PROXY. Bila PC ini internetnya lewat proxy, kirim ke
-  api.telegram.org kini dicoba juga lewat pengaturan proxy Windows
-  setelah koneksi langsung gagal (dulu: langsung menyerah).
+    api.telegram.org kini dicoba juga lewat pengaturan proxy Windows
+    setelah koneksi langsung gagal (dulu: langsung menyerah).
   - PESAN TIDAK MENUNDA DASHBOARD. Semua pengiriman Telegram pindah ke
-  thread sendiri; pesan yang gagal terus dicoba ulang tiap 30 detik
-  sampai terkirim, tanpa pernah membuat statistik/dashboard tersendat.
+    thread sendiri; pesan yang gagal terus dicoba ulang tiap 30 detik
+    sampai terkirim, tanpa pernah membuat statistik/dashboard tersendat.
   - STATUS TELEGRAM TERLIHAT. Baris "Telegram" di dashboard (kartu
-  Jaringan) dan di alamat_ip.txt kini menuliskan keadaan sebenarnya:
-  terkirim / belum diisi / gagal kirim + sebabnya (mis. token salah).
+    Jaringan) dan di alamat_ip.txt kini menuliskan keadaan sebenarnya:
+    terkirim / belum diisi / gagal kirim + sebabnya (mis. token salah).
   - SUHU MATI KARENA PORT 8085 DIPAKAI PROGRAM LAIN. Web server sensor
-  (LibreHardwareMonitor) kini otomatis memakai port bebas berikutnya
-  bila 8085 sedang dipakai program lain - dulu suhu mati diam-diam.
+    (LibreHardwareMonitor) kini otomatis memakai port bebas berikutnya
+    bila 8085 sedang dipakai program lain - dulu suhu mati diam-diam.
   - SUHU MATI KARENA LHM LAMA TIDAK BISA DITUTUP. LibreHardwareMonitor
-  yang berjalan sebagai administrator tidak bisa dihentikan program
-  ini; kini tetap dijalankan ulang dengan pengaturan benar + kotak
-  Suhu menjelaskan cara menutupnya sendiri bila perlu.
+    yang berjalan sebagai administrator tidak bisa dihentikan program
+    ini; kini tetap dijalankan ulang dengan pengaturan benar + kotak
+    Suhu menjelaskan cara menutupnya sendiri bila perlu.
   - PENCOBAAN SUHU TIDAK BERHENTI DI 3X. Bila jendela izin Windows
-  terlewat, sensor dicoba nyalakan lagi setiap +-1 jam (dulu: menyerah
-  sampai program dijalankan ulang). Bila .NET Framework terlalu lama,
-  halaman unduhnya dibuka otomatis saat MULAI dijalankan.
+    terlewat, sensor dicoba nyalakan lagi setiap +-1 jam (dulu: menyerah
+    sampai program dijalankan ulang). Bila .NET Framework terlalu lama,
+    halaman unduhnya dibuka otomatis saat MULAI dijalankan.
 
 BARU DI VERSI 1.7.1  (perbaikan untuk PC yang internetnya lama siap)
 -------------------------------------------------------------------
   - ALAMAT IP KINI PASTI SAMPAI KE TELEGRAM. Bila internet PC baru
-  menyala lama (mis. Wi-Fi butuh beberapa menit untuk terhubung),
-  pesan alamat yang gagal terkirim saat program menyala kini
-  dicoba lagi otomatis tiap 30 detik sampai benar-benar terkirim.
-  (Dulu: bila IP lokal tidak berubah, pesan yang gagal itu tidak
-  pernah dicoba lagi sehingga bot Telegram tidak pernah memberi
-  alamat IP.)
+    menyala lama (mis. Wi-Fi butuh beberapa menit untuk terhubung),
+    pesan alamat yang gagal terkirim saat program menyala kini
+    dicoba lagi otomatis tiap 30 detik sampai benar-benar terkirim.
+    (Dulu: bila IP lokal tidak berubah, pesan yang gagal itu tidak
+    pernah dicoba lagi sehingga bot Telegram tidak pernah memberi
+    alamat IP.)
   - SENSOR SUHU TIDAK LAGI MATI HANYA KARENA INTERNET LAMBAR.
-  File sensor (LibreHardwareMonitor) yang gagal diunduh saat
-  program menyala (internet belum siap) kini dicoba lagi otomatis
-  tiap beberapa menit tanpa batas, tanpa jendela izin apa pun;
-  begitu unduhan selesai, sensor dinyalakan sendiri. Kotak Suhu
-  juga kini menjelaskan bila penyebabnya file belum terunduh.
+    File sensor (LibreHardwareMonitor) yang gagal diunduh saat
+    program menyala (internet belum siap) kini dicoba lagi otomatis
+    tiap beberapa menit tanpa batas, tanpa jendela izin apa pun;
+    begitu unduhan selesai, sensor dinyalakan sendiri. Kotak Suhu
+    juga kini menjelaskan bila penyebabnya file belum terunduh.
   - PERIKSA .NET FRAMEWORK LEBIH ANDAL. Windows 10 yang baru
-  menyala sering menjalankan PowerShell sangat lambat sehingga
-  pemeriksaan .NET 4.7.2 (syarat sensor suhu) tidak sempat
-  memberi jawaban dan penyebab suhu mati tidak ketahuan. Kini
-  dibaca langsung dari registry Windows - instan dan pasti.
+    menyala sering menjalankan PowerShell sangat lambat sehingga
+    pemeriksaan .NET 4.7.2 (syarat sensor suhu) tidak sempat
+    memberi jawaban dan penyebab suhu mati tidak ketahuan. Kini
+    dibaca langsung dari registry Windows - instan dan pasti.
   - Bila internet belum siap, alamat IP lokal tetap ditampilkan
-  (diambil dari kartu Wi-Fi/LAN), bukan "tidak terhubung".
+    (diambil dari kartu Wi-Fi/LAN), bukan "tidak terhubung".
 
 BARU DI VERSI 1.7
 -----------------
   - GRAFIK 24 JAM. Grafik CPU/RAM kini menampilkan 24 jam terakhir
-  (satu titik = rata-rata per menit). Ada tombol kecil di kotak
-  grafik untuk berganti tampilan 24 jam <-> 60 menit; pilihan
-  terakhir diingat di HP Anda.
+    (satu titik = rata-rata per menit). Ada tombol kecil di kotak
+    grafik untuk berganti tampilan 24 jam <-> 60 menit; pilihan
+    terakhir diingat di HP Anda.
   - SUHU LEBIH TANGGUH DI WINDOWS 10. Penyebab suhu mati yang paling
-  umum kini ditangani sendiri oleh program: .NET Framework 4.7.2
-  (syarat LibreHardwareMonitor 0.9.6 yang belum ada di Windows 10
-  lama) diperiksa lebih dulu lengkap dengan petunjuk memasangnya;
-  LibreHardwareMonitor yang mati atau salah atur dinyalakan ulang
-  otomatis; dan kotak Suhu kini menuliskan penyebab yang
-  sebenarnya, bukan pesan umum saja.
+    umum kini ditangani sendiri oleh program: .NET Framework 4.7.2
+    (syarat LibreHardwareMonitor 0.9.6 yang belum ada di Windows 10
+    lama) diperiksa lebih dulu lengkap dengan petunjuk memasangnya;
+    LibreHardwareMonitor yang mati atau salah atur dinyalakan ulang
+    otomatis; dan kotak Suhu kini menuliskan penyebab yang
+    sebenarnya, bukan pesan umum saja.
 
 BARU DI VERSI 1.6
 -----------------
   - PORT TIDAK LAGI MEMBUAT PROGRAM GAGAL. Dulu, bila port 8000 masih
-  dipakai (sisa proses lama / program lain), program langsung mati.
-  Sekarang: sisa Cek PC lama dihentikan dulu; bila port cuma
-  tertahan bekas koneksi lama (TIME_WAIT) tetap dipakai; bila
-  benar-benar dipakai program lain, otomatis pindah ke port bebas
-  berikutnya. Alamat terbaru selalu dikirim ke Telegram dan tertulis
-  di alamat_ip.txt.
+    dipakai (sisa proses lama / program lain), program langsung mati.
+    Sekarang: sisa Cek PC lama dihentikan dulu; bila port cuma
+    tertahan bekas koneksi lama (TIME_WAIT) tetap dipakai; bila
+    benar-benar dipakai program lain, otomatis pindah ke port bebas
+    berikutnya. Alamat terbaru selalu dikirim ke Telegram dan tertulis
+    di alamat_ip.txt.
   - STOP dan deteksi "sudah berjalan" kini mengenali Cek PC dari
-  folder mana pun di PC itu (dulu hanya folder yang sama).
+    folder mana pun di PC itu (dulu hanya folder yang sama).
 
 BARU DI VERSI 1.5
 -----------------
   - GRAFIK CPU/RAM DIPERBAIKI. Grafik 60 menit ternyata tidak pernah
-  menggambar sama sekali sejak versi pertama: data CPU & RAM yang
-  sudah dikumpulkan selalu terbuang karena penampung riwayatnya
-  salah tulis ukuran (nol). Sekarang data tersimpan dan grafik
-  menggambar garis CPU & RAM seperti mestinya.
+    menggambar sama sekali sejak versi pertama: data CPU & RAM yang
+    sudah dikumpulkan selalu terbuang karena penampung riwayatnya
+    salah tulis ukuran (nol). Sekarang data tersimpan dan grafik
+    menggambar garis CPU & RAM seperti mestinya.
   - Grafik kini memakai waktu PC sebagai patokan sumbu waktu, jadi
-  tetap benar walau jam HP dan jam PC berbeda; dan bila terjadi
-  kesalahan menggambar, pesannya tampil di kotak grafik (tidak
-  gagal diam-diam lagi).
+    tetap benar walau jam HP dan jam PC berbeda; dan bila terjadi
+    kesalahan menggambar, pesannya tampil di kotak grafik (tidak
+    gagal diam-diam lagi).
   - Sumber pembaruan pindah ke repo privat gall54p-web/Qw dengan repo
-  cadangan publik gall54p-web/CPU. Repo privat butuh token sekali
-  isi di config_github.txt (caranya di PANDUAN.txt); tanpa token,
-  pembaruan tetap jalan lewat repo cadangan.
+    cadangan publik gall54p-web/CPU. Repo privat butuh token sekali
+    isi di config_github.txt (caranya di PANDUAN.txt); tanpa token,
+    pembaruan tetap jalan lewat repo cadangan.
   - Perintah baru:  python cek_pc.py --cek-github  untuk memeriksa
-  hubungan ke repo pembaruan dan kebenaran token.
+    hubungan ke repo pembaruan dan kebenaran token.
 
 BARU DI VERSI 1.4
 -----------------
   - Pesan Telegram "program aktif" kini dikirim SEGERA saat program
-  dinyalakan. Dulu ia menunggu tunnel Cloudflare siap dulu (bisa
-  puluhan detik) sehingga pesan lama sampai; sekarang pesan pertama
-  berisi alamat lokal langsung meluncur, lalu alamat internet
-  dikirim menyusul begitu tunnel siap.
+    dinyalakan. Dulu ia menunggu tunnel Cloudflare siap dulu (bisa
+    puluhan detik) sehingga pesan lama sampai; sekarang pesan pertama
+    berisi alamat lokal langsung meluncur, lalu alamat internet
+    dikirim menyusul begitu tunnel siap.
   - Browser di PC TIDAK lagi dibuka otomatis saat program dinyalakan
-  atau dijalankan ulang setelah pembaruan (dashboard memang dipakai
-  dari HP/iPhone).
+    atau dijalankan ulang setelah pembaruan (dashboard memang dipakai
+    dari HP/iPhone).
   - cloudflared (tunnel Cloudflare) otomatis diganti versi terbaru
-  bila salinan di folder program sudah lebih tua dari +-120 hari.
+    bila salinan di folder program sudah lebih tua dari +-120 hari.
 
 BARU DI VERSI 1.3
 -----------------
   - Analisa 24 jam: program terus mencatat beban CPU dan RAM tiap
-  aplikasi selama 24 jam terakhir. Hasilnya tampil di dashboard
-  (bagian "Analisa 24 Jam"), tersimpan di laporan_24jam.txt, dan
-  ringkasannya dikirim ke Telegram sekali sehari (jam 20:00).
+    aplikasi selama 24 jam terakhir. Hasilnya tampil di dashboard
+    (bagian "Analisa 24 Jam"), tersimpan di laporan_24jam.txt, dan
+    ringkasannya dikirim ke Telegram sekali sehari (jam 20:00).
 
 BARU DI VERSI 1.2
 -----------------
   - Alamat PC (IP lokal + alamat internet) otomatis dikirim ke bot
-  Telegram setiap program dinyalakan dan setiap kali alamatnya
-  berubah. Pengaturannya ada di file config_telegram.txt.
+    Telegram setiap program dinyalakan dan setiap kali alamatnya
+    berubah. Pengaturannya ada di file config_telegram.txt.
   - Pembaruan otomatis: program mengecek repo GitHub
-  (gall54p-web/CPU) saat dinyalakan dan setiap 6 jam; bila ada
-  versi baru, ia mengunduh, memasang sendiri, lalu menjalankan
-  ulang dirinya.
+    (gall54p-web/CPU) saat dinyalakan dan setiap 6 jam; bila ada
+    versi baru, ia mengunduh, memasang sendiri, lalu menjalankan
+    ulang dirinya.
 
 Kebutuhan : Python 3.7+ dan modul psutil  (python -m pip install psutil)
             Modul qrcode opsional, untuk kode QR di terminal.
@@ -404,7 +442,7 @@ except ImportError:
     print("    python -m pip install psutil")
     sys.exit(1)
 
-__version__ = "1.14.2"
+__version__ = "1.14.3"
 IS_WINDOWS = platform.system() == "Windows"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TUNNEL_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
@@ -450,6 +488,10 @@ LAPORAN_FILE = os.path.join(BASE_DIR, "laporan_24jam.txt")
 ANALISA_JENDELA = 24 * 3600.0     # data lebih tua dari ini dibuang
 ANALISA_SIMPAN = 300.0            # simpan ke file tiap 5 menit
 LAPOR_JAM = 20                    # jam kirim laporan harian ke Telegram
+# v1.14.3: jeda pembacaan pemakaian GPU per aplikasi (counter "GPU
+# Engine" dibaca lewat PowerShell yang lambat, jadi TIDAK tiap tick
+# 2 detik - thread sendiri yang membaca, hasilnya dipakai kartu live)
+GPU_INTERVAL = 15.0
 
 # v1.12: pemeriksaan kesehatan seluruh komponen PC (kartu "Kesehatan
 # Komponen" di dashboard) - dikumpulkan tiap 1 menit di thread sendiri.
@@ -464,6 +506,17 @@ PERBAIKAN_BUKTI = 3                # x kritis berturut-turut sebelum menutup pro
 PERBAIKAN_TUTUP_JEDA = 3600.0      # jeda menutup ulang program bernama sama (1 jam)
 PERBAIKAN_TUTUP_MAKS = 8           # batas menutup program per hari
 PERBAIKAN_TEMP_UMUR = 7 * 86400    # file sementara lebih tua dari ini boleh dihapus
+# v1.14.3: aturan pintar menutup program - program yang masih dipakai
+# tidak pernah ditutup; program rutin butuh persetujuan Telegram dulu.
+PEMAKAIAN_FILE = os.path.join(BASE_DIR, "pemakaian_aplikasi.json")
+PEMAKAIAN_SIMPAN = 300.0           # simpan catatan pemakaian tiap 5 menit
+PEMAKAIAN_HARI = 14                # riwayat pemakaian dipertahankan 14 hari
+FOKUS_INTERVAL = 20.0              # jeda cek jendela yang sedang aktif
+DIPAKAI_JENDELA = 3.5 * 3600.0     # "masih dipakai" = dipakai < 3,5 jam lalu
+RUTIN_MENIT_MIN = 30               # rutin = total dipakai >= 30 menit ...
+RUTIN_HARI_MIN = 2                 # ... atau aktif >= 5 menit di >= 2 hari
+SETUJU_TIMEOUT = 30 * 60.0         # permintaan izin hangus setelah 30 menit
+SETUJU_DITOLAK_JEDA = 6 * 3600.0   # penolakan diingat 6 jam per program
 
 # LibreHardwareMonitor: program gratis sumber data suhu di Windows.
 LHM_DIR = os.path.join(BASE_DIR, "LibreHardwareMonitor")
@@ -1002,6 +1055,7 @@ def telegram_loop():
             telegram_siaga_kesehatan()          # v1.12: siaga komponen kritis
             if MONITOR is not None:
                 MONITOR.laporan_harian()
+                MONITOR.setuju_poll()   # v1.14.3: jawaban YA/TIDAK izin menutup
         except Exception:
             pass
         time.sleep(15)
@@ -2351,6 +2405,77 @@ def sehat_gpu():
     return hasil or None
 
 
+def baca_gpu_proses():
+    """v1.14.3: pemakaian GPU per APLIKASI yang sedang jalan (live).
+
+    Sumbernya performance counter bawaan Windows "GPU Engine",
+    dibaca lewat PowerShell Get-Counter. Counter itu baru ada di
+    Windows 10 versi 1709 (Fall Creators Update) ke atas, jadi di
+    Windows lebih lama kartu "Terberat GPU" dashboard menjelaskan
+    penyebabnya sendiri - bukan salah lapor. Nama instance
+    counternya seperti "pid_1234_luid_..._engtype_3D"; angka PID
+    itu diterjemahkan jadi nama aplikasi lewat daftar proses yang
+    sedang jalan, lalu dijumlah per aplikasi (semua mesin GPU:
+    3D, VideoDecode, Copy, dsb).
+
+    Pembacaannya lambat (1-3 detik), karena itu dipanggil dari
+    thread sendiri (Monitor.gpu_loop) tiap GPU_INTERVAL detik,
+    BUKAN tiap tick 2 detik - dashboard tetap kencang.
+
+    Mengembalikan {"t": waktu_baca, "apl": {kunci: [nama, gpu, n]},
+    "catatan": ""}. "apl" kosong dengan "catatan" terisi berarti GPU
+    tidak terbaca / sedang tidak dipakai aplikasi apa pun.
+    """
+    hasil = {"t": time.time(), "apl": {}, "catatan": ""}
+    if not IS_WINDOWS:
+        hasil["catatan"] = ("pemakaian GPU per aplikasi hanya bisa "
+                            "dibaca di Windows 10 versi 1709+")
+        return hasil
+    data = ps_json("(Get-Counter '\\GPU Engine(*)\\Utilization Percentage' "
+                   "-SampleInterval 1 -MaxSamples 1 -ErrorAction "
+                   "SilentlyContinue).CounterSamples "
+                   "| Select-Object InstanceName, CookedValue", 30.0)
+    if not data:
+        hasil["catatan"] = ("tidak terbaca - butuh Windows 10 versi 1709+ "
+                            "dan GPU berdriver standar Windows")
+        return hasil
+    # PID -> nama proses (dibaca sekali; PID yang sudah mati dilewati)
+    nama_pid = {}
+    try:
+        for p in psutil.process_iter(["pid", "name"]):
+            nama_pid[p.pid] = p.info.get("name") or ""
+    except Exception:
+        pass
+    pid_apl = {}     # kunci aplikasi -> set PID (jumlah PROSES, bukan
+    for d in data:   # jumlah mesin GPU: 1 game 2 mesin tetap "game (1)")
+        m = re.search(r"pid_(\d+)_", str(d.get("InstanceName") or ""))
+        if not m:
+            continue
+        pid = int(m.group(1))
+        if pid == 0:
+            continue                      # bukan aplikasi sungguhan
+        nama = nama_pid.get(pid, "")
+        if not nama:
+            continue
+        try:
+            v = float(d.get("CookedValue") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if v <= 0.05:
+            continue                      # terlalu kecil untuk ditampilkan
+        tampil = nama.rsplit(".", 1)[0].strip()[:28] or "?"
+        k2 = tampil.lower()
+        r = hasil["apl"].setdefault(k2, [tampil, 0.0, 0])
+        r[1] += v
+        pid_apl.setdefault(k2, set()).add(pid)
+    for k2, r in hasil["apl"].items():
+        r[1] = round(min(r[1], 100.0), 1)   # maksimal 100% per aplikasi
+        r[2] = len(pid_apl.get(k2, ()))     # jumlah proses sungguhan
+    if not hasil["apl"]:
+        hasil["catatan"] = "GPU sedang tidak dipakai aplikasi apa pun"
+    return hasil
+
+
 def sehat_baterai():
     """Keadaan baterai lewat psutil; None bila PC tidak punya baterai."""
     fn = getattr(psutil, "sensors_battery", None)
@@ -2745,6 +2870,118 @@ def bersihkan_temp():
 
 
 # ==================================================================
+#  PEMAKAIAN APLIKASI - program mana yang sedang dipakai (v1.14.3)
+# ==================================================================
+# Agen Perbaikan butuh tahu mana program yang "masih dipakai" dan mana
+# yang "rutin dipakai" supaya tidak pernah menutup pekerjaan yang
+# sedang berjalan:
+#   - tiap +-20 detik dibaca JENDELA yang sedang aktif (cepat, langsung
+#     dari Windows - bukan PowerShell), lama memakainya diakumulasi;
+#   - hasilnya disimpan ke pemakaian_aplikasi.json: per program ada
+#     menit pemakaian per hari + waktu terakhir dipakai;
+#   - dari situ: "baru dipakai" = dipakai < 3,5 jam lalu (atau sedang
+#     aktif sekarang); "rutin" = >= 30 menit total atau >= 2 hari
+#     berbeda. Program rutin hanya boleh ditutup setelah disetujui
+#     lewat Telegram; yang masih dipakai tidak pernah ditutup.
+
+def pemakaian_baru():
+    """Struktur catatan pemakaian yang kosong."""
+    return {}
+
+
+def pemakaian_buka():
+    """Muat pemakaian_aplikasi.json; mulai kosong bila rusak/tidak ada."""
+    try:
+        with open(PEMAKAIAN_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            return data
+    except (OSError, ValueError):
+        pass
+    return pemakaian_baru()
+
+
+def pemakaian_simpan(data):
+    """Simpan catatan pemakaian; buang hari yang lebih tua dari 14 hari."""
+    try:
+        batas = time.strftime("%Y-%m-%d",
+                              time.localtime(time.time() - PEMAKAIAN_HARI * 86400))
+        for d in data.values():
+            if isinstance(d, dict) and isinstance(d.get("menit"), dict):
+                for hari in [h for h in d["menit"] if h < batas]:
+                    del d["menit"][hari]
+        with open(PEMAKAIAN_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+    except (OSError, ValueError):
+        pass
+
+
+def pemakaian_catat(data, nama, now, menit=1):
+    """Catat pemakaian program: menit fokus hari ini + terakhir dipakai.
+
+    menit=0 berarti hanya menyentuh "terakhir dipakai" (program sedang
+    aktif tapi belum genap satu menit sejak catatan menit terakhir).
+    """
+    if not nama:
+        return
+    d = data.setdefault(nama.lower(), {"menit": {}, "terakhir": 0.0})
+    if menit:
+        hari = time.strftime("%Y-%m-%d", time.localtime(now))
+        d["menit"][hari] = d["menit"].get(hari, 0) + menit
+    d["terakhir"] = now
+
+
+def proses_fokus():
+    """Nama proses jendela yang sedang aktif dipakai (Windows saja).
+
+    Dibaca langsung lewat Windows API (GetForegroundWindow) - instan,
+    tanpa menjalankan PowerShell. Mengembalikan nama kecil mis.
+    "chrome.exe", atau None bila tidak terbaca / bukan Windows.
+    """
+    if not IS_WINDOWS:
+        return None
+    try:
+        import ctypes
+        hwnd = ctypes.windll.user32.GetForegroundWindow()
+        if not hwnd:
+            return None
+        pid = ctypes.c_ulong(0)
+        ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if not pid.value:
+            return None
+        return (psutil.Process(int(pid.value)).name() or "").lower()
+    except Exception:
+        return None
+
+
+def cari_semua_pid(nama):
+    """Semua PID proses bernama tertentu (program bisa banyak proses)."""
+    target = (nama or "").lower()
+    hasil = []
+    if not target:
+        return hasil
+    try:
+        for p in psutil.process_iter(["pid", "name"]):
+            try:
+                if (p.info.get("name") or "").lower() == target:
+                    hasil.append(p.pid)
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return hasil
+
+
+def telegram_getupdates(token, offset=0, timeout=0):
+    """Satu kali getUpdates (dipakai membalas permintaan persetujuan)."""
+    data = urlencode({"offset": offset, "timeout": timeout}).encode("utf-8")
+    req = urllib.request.Request(TELEGRAM_API % (token, "getUpdates"), data=data)
+    buka = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+    with buka(req, timeout=timeout + 8) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+# ==================================================================
 #  MONITOR - thread pengumpul data PC
 # ==================================================================
 
@@ -2789,6 +3026,10 @@ class Monitor(threading.Thread):
         analisa_bersihkan(self.analisa, time.time())
         self._analisa_simpan_t = time.time()
         self._agregat_proses = {}
+        # v1.14.3: bahan daftar live "Terbanyak RAM" (diisi read_processes)
+        # dan hasil pembacaan GPU per aplikasi terakhir (diisi gpu_loop)
+        self._live_apl = {}
+        self._gpu = {"t": 0.0, "apl": {}, "catatan": "membaca pemakaian GPU..."}
         # v1.14: jumlah inti CPU - untuk mengubah % aplikasi jadi persen
         # dari total PC (sama seperti Task Manager)
         try:
@@ -2808,6 +3049,14 @@ class Monitor(threading.Thread):
         self._pb_aksi_t = 0.0        # waktu tindakan terakhir
         self._pb_tutup_nama = {}     # nama proses -> waktu terakhir ditutup
         self._pb_bersih_hari = ""    # hari terakhir bersih-bersih file sementara
+        # v1.14.3: pemakaian aplikasi + persetujuan penutupan lewat Telegram
+        self.pemakaian = pemakaian_buka()
+        self._fokus_nama = ""        # proses jendela yang sedang aktif
+        self._fokus_acc_nama = ""    # proses yang sedang diakumulasi menitnya
+        self._fokus_acc = 0          # detik fokus yang belum jadi menit penuh
+        self._pb_setuju = None       # permintaan izin yang sedang menunggu jawaban
+        self._pb_setuju_offset = 0   # penanda getUpdates (agar pesan lama terlewati)
+        self._pb_ditolak = {}        # nama -> waktu ditolak lewat Telegram
         self.detect_hardware()
         # priming cpu_percent agar nilai pertama tidak 0
         try:
@@ -3053,7 +3302,7 @@ class Monitor(threading.Thread):
                            % (tag_nama(), jam, tindakan, detail))
 
     def _pb_izin_tutup(self, nama, cfg):
-        """Periksa semua pagar pengaman sebelum menutup program."""
+        """Pagar pengaman dasar sebelum menutup program (config & jeda)."""
         if not self.perbaikan["tutup_program"]:
             return False, "mode tutup program dimatikan di config_perbaikan.txt"
         if int(self.perbaikan.get("ditutup", 0)) >= PERBAIKAN_TUTUP_MAKS:
@@ -3063,6 +3312,186 @@ class Monitor(threading.Thread):
             return False, ("program %s baru saja ditutup agen "
                            "(jeda 1 jam per program)" % nama)
         return True, ""
+
+    # ------------------------- v1.14.3: pintar memilih korban
+    def app_baru_dipakai(self, nama):
+        """True bila program ini MASIH DIPAKAI: jendelanya sedang aktif,
+        atau terakhir dipakai kurang dari 3,5 jam lalu. Program begini
+        TIDAK PERNAH ditutup agen - paling jauh memorinya dipangkas dan
+        prioritasnya diturunkan."""
+        k = (nama or "").lower()
+        fokus = (getattr(self, "_fokus_nama", "") or "").lower()
+        if fokus and fokus == k:
+            return True                     # sedang dipakai SEKARANG
+        d = (getattr(self, "pemakaian", None) or {}).get(k)
+        if not d:
+            return False        # belum pernah tercatat dipakai sejak program jalan
+        return time.time() - d.get("terakhir", 0.0) < DIPAKAI_JENDELA
+
+    def app_rutin(self, nama):
+        """True bila program ini rutin dipakai: total >= 30 menit, atau
+        aktif >= 5 menit di >= 2 hari berbeda. Menutup program begini
+        butuh persetujuan lewat Telegram (v1.14.3). Belum ada data
+        pemakaian juga dianggap rutin - lebih aman bertanya dulu."""
+        d = (getattr(self, "pemakaian", None) or {}).get((nama or "").lower())
+        if not d:
+            return True
+        menit = d.get("menit") or {}
+        total = sum(menit.values())
+        hari = sum(1 for v in menit.values() if v >= 5)
+        return total >= RUTIN_MENIT_MIN or hari >= RUTIN_HARI_MIN
+
+    def _pb_boleh_tutup(self, nama, cfg):
+        """(izin, sebab, minta_setuju) - gerbang pintar v1.14.3.
+
+        izin=True        : boleh ditutup langsung (jarang dipakai).
+        minta_setuju=True: program rutin - minta persetujuan Telegram
+                           dulu (pemanggil mengirim permintaannya).
+        keduanya False   : tidak boleh ditutup (masih dipakai / ditolak /
+                           sedang menunggu jawaban / pagar pengaman).
+        """
+        izin, sebab = self._pb_izin_tutup(nama, cfg)
+        if not izin:
+            return False, sebab, False
+        # 1) masih dipakai (< 3,5 jam / jendela aktif): tidak pernah ditutup
+        if self.app_baru_dipakai(nama):
+            return False, ("program %s masih dipakai (dipakai baru-baru ini, "
+                           "kurang dari 3,5 jam) - tidak akan ditutup, "
+                           "cukup dipangkas/diturunkan prioritasnya" % nama), False
+        # 2) rutin dipakai: minta persetujuan Telegram dulu
+        if self.app_rutin(nama):
+            if time.time() - self._pb_ditolak.get(nama.lower(), 0.0) \
+                    < SETUJU_DITOLAK_JEDA:
+                return False, ("penutupan %s sudah ditolak lewat Telegram "
+                               "(diingat 6 jam)" % nama), False
+            tunggu = self._pb_setuju
+            if tunggu and not tunggu.get("selesai"):
+                return False, ("masih menunggu jawaban persetujuan untuk "
+                               "program %s" % tunggu.get("nama", "-")), False
+            return False, "program %s rutin dipakai" % nama, True
+        # 3) jarang dipakai / bukan rutinitas: boleh ditutup sendiri
+        return True, "", False
+
+    def _pb_minta_setuju(self, nama, alasan):
+        """v1.14.3: kirim permintaan izin menutup program rutin ke Telegram."""
+        d = (self.pemakaian or {}).get(nama.lower()) or {}
+        lama = ""
+        if d.get("terakhir"):
+            jam = int((time.time() - d["terakhir"]) // 3600)
+            lama = " (terakhir dipakai %d jam lalu)" % jam
+        self._pb_setuju = {"nama": nama, "ts": time.time(),
+                           "alasan": alasan, "selesai": False}
+        pesan = ("[CekPC] AGEN PERBAIKAN %s meminta izin MENUTUP program.\n"
+                 "Keadaan PC : %s\n"
+                 "Program    : %s%s - rutin dipakai, jadi tidak ditutup "
+                 "tanpa izin Anda.\n"
+                 "Balas YA untuk mengizinkan ditutup, atau TIDAK untuk "
+                 "membiarkannya jalan.\n"
+                 "(tanpa jawaban dalam 30 menit: tidak ditutup)"
+                 % (tag_nama(), alasan, nama, lama))
+        if kirim_telegram(pesan):
+            log("[A] Menunggu persetujuan Telegram untuk menutup %s..." % nama)
+        else:
+            # pesan izin tidak terkirim: jangan menutup apa pun (paling aman)
+            self._pb_setuju = None
+            log("[A] Permintaan izin menutup %s gagal terkirim - tidak "
+                "ditutup." % nama)
+
+    def _pb_jawab_setuju(self, setuju):
+        """Terima jawaban YA/TIDAK dari Telegram lalu bertindak."""
+        s = self._pb_setuju
+        if not s or s.get("selesai"):
+            return
+        s["selesai"] = True
+        nama = s["nama"]
+        if setuju:
+            pids = cari_semua_pid(nama)
+            if not pids:
+                log("[A] %s sudah tidak berjalan - tidak perlu ditutup." % nama)
+                return
+            for pid in pids:
+                tutup_proses(pid)
+            self._pb_tutup_nama[nama.lower()] = time.time()
+            self.perbaikan["ditutup"] = int(self.perbaikan.get("ditutup", 0)) + 1
+            self._pb_catat("menutup program (disetujui lewat Telegram)",
+                           "%s - disetujui lewat Telegram; %d prosesnya "
+                           "ditutup. Sebab: %s"
+                           % (nama, len(pids), s.get("alasan") or "-"))
+        else:
+            self._pb_ditolak[nama.lower()] = time.time()
+            log("[A] Penutupan %s DITOLAK lewat Telegram - dibiarkan jalan "
+                "(tidak ditanya lagi selama 6 jam)." % nama)
+            kirim_telegram("[CekPC] Baik - %s dibiarkan tetap berjalan."
+                           % nama)
+
+    def setuju_poll(self):
+        """Cek balasan YA/TIDAK untuk permintaan izin (dipanggil
+        telegram_loop tiap 15 detik - bukan thread sendiri, supaya tidak
+        pernah bentrok dengan pendengar lain)."""
+        s = self._pb_setuju
+        if not s or s.get("selesai"):
+            return
+        if time.time() - s["ts"] > SETUJU_TIMEOUT:
+            s["selesai"] = True
+            log("[A] Izin menutup %s hangus tanpa jawaban (30 menit) - "
+                "tidak ditutup." % s["nama"])
+            return
+        if not (TG["on"] and TG["token"]):
+            return
+        try:
+            hasil = telegram_getupdates(TG["token"], self._pb_setuju_offset, 0)
+        except Exception:
+            return
+        for u in hasil.get("result") or []:
+            self._pb_setuju_offset = max(self._pb_setuju_offset,
+                                         u.get("update_id", 0) + 1)
+            m = u.get("message") or u.get("channel_post") or {}
+            chat = (m.get("chat") or {}).get("id")
+            if chat is None or str(chat) != str(TG["chat"] or ""):
+                continue                    # bukan dari chat kita
+            if m.get("date", 0) < s["ts"] - 5:
+                continue                    # pesan lama (sebelum diminta)
+            teks = (m.get("text") or "").strip().upper()
+            if teks in ("YA", "Y", "YES", "1"):
+                self._pb_jawab_setuju(True)
+                return
+            if teks in ("TIDAK", "T", "N", "NO", "0"):
+                self._pb_jawab_setuju(False)
+                return
+
+    # ------------------------------------------------ fokus pemakaian
+    def fokus_loop(self):
+        """v1.14.3: catat program mana yang sedang dipakai (jendela aktif).
+
+        Tiap +-20 detik dibaca jendela yang sedang aktif (cepat, langsung
+        dari Windows). Menit pemakaiannya diakumulasi per program dan
+        disimpan ke pemakaian_aplikasi.json - bahan Agen Perbaikan untuk
+        membedakan program yang masih dipakai / rutin / jarang dipakai.
+        """
+        simpan_t = time.time()
+        while True:
+            try:
+                nama = proses_fokus()
+                now = time.time()
+                if nama:
+                    self._fokus_nama = nama
+                    if nama != self._fokus_acc_nama:
+                        self._fokus_acc_nama = nama
+                        self._fokus_acc = 0
+                    self._fokus_acc += FOKUS_INTERVAL
+                    menit = 0
+                    if self._fokus_acc >= 60:
+                        menit = int(self._fokus_acc // 60)
+                        self._fokus_acc -= menit * 60
+                    pemakaian_catat(self.pemakaian, nama, now, menit=menit)
+                else:
+                    self._fokus_nama = ""
+                if now - simpan_t >= PEMAKAIAN_SIMPAN:
+                    simpan_t = now
+                    pemakaian_simpan(self.pemakaian)
+            except Exception:
+                pass
+            time.sleep(FOKUS_INTERVAL)
 
     def _pb_konteks_analisa(self, nama):
         """Sedikit data 24 jam untuk menyertai pesan tindakan."""
@@ -3113,7 +3542,14 @@ class Monitor(threading.Thread):
             nama, pid, nilai = sasaran("ram")
             if nama and bisa_aksi:
                 if bukti >= PERBAIKAN_BUKTI:
-                    izin, sebab = self._pb_izin_tutup(nama, cfg)
+                    izin, sebab, minta = self._pb_boleh_tutup(nama, cfg)
+                    if minta:
+                        self._pb_minta_setuju(
+                            nama, "RAM %s tetap kritis %d menit terakhir, "
+                            "penyebabnya %s (memakai %s)"
+                            % (teks.get("RAM", "-"), bukti, nama,
+                               fmt_size(nilai)))
+                        return
                     if izin:
                         if tutup_proses(pid):
                             self._pb_tutup_nama[nama.lower()] = time.time()
@@ -3122,8 +3558,8 @@ class Monitor(threading.Thread):
                             self._pb_catat(
                                 "menutup program",
                                 "RAM %s tetap kritis %d menit terakhir - "
-                                "menutup %s (PID %d, memakai %s)"
-                                "%s"
+                                "menutup %s (PID %d, memakai %s, jarang "
+                                "dipakai)%s"
                                 % (teks.get("RAM", "-"), bukti, nama, pid,
                                    fmt_size(nilai),
                                    self._pb_konteks_analisa(nama)))
@@ -3135,7 +3571,7 @@ class Monitor(threading.Thread):
                                 "ditutup (tanpa izin); dicoba lagi nanti"
                                 % (nama, pid), ke_telegram=False)
                     else:
-                        log("[A] Menutup %s ditunda: %s" % (nama, sebab))
+                        log("[A] Menutup %s ditahan: %s" % (nama, sebab))
                 # tahap awal: pangkas working set (tanpa menutup)
                 try:
                     vm_awal = psutil.virtual_memory().percent
@@ -3175,7 +3611,13 @@ class Monitor(threading.Thread):
             nama, pid, nilai = sasaran("cpu")
             if nama and bisa_aksi:
                 if bukti >= PERBAIKAN_BUKTI and nilai >= 5.0:
-                    izin, sebab = self._pb_izin_tutup(nama, cfg)
+                    izin, sebab, minta = self._pb_boleh_tutup(nama, cfg)
+                    if minta:
+                        self._pb_minta_setuju(
+                            nama, "Suhu %s tak kunjung turun %d menit, "
+                            "sumber panas terbesar %s (CPU %.0f%%)"
+                            % (teks.get("Suhu", "-"), bukti, nama, nilai))
+                        return
                     if izin and tutup_proses(pid):
                         self._pb_tutup_nama[nama.lower()] = time.time()
                         self.perbaikan["ditutup"] = \
@@ -3183,12 +3625,14 @@ class Monitor(threading.Thread):
                         self._pb_catat(
                             "menutup program",
                             "Suhu %s tak kunjung turun %d menit - menutup "
-                            "%s (PID %d, CPU %s%%) selaku sumber panas "
-                            "terbesar%s"
+                            "%s (PID %d, CPU %s%%, jarang dipakai) selaku "
+                            "sumber panas terbesar%s"
                             % (teks.get("Suhu", "-"), bukti, nama, pid,
                                "%.0f" % nilai,
                                self._pb_konteks_analisa(nama)))
                         return
+                    if not izin:
+                        log("[A] Menutup %s ditahan: %s" % (nama, sebab))
                 if turunkan_prioritas(pid) is True:
                     self._pb_catat(
                         "menurunkan prioritas",
@@ -3204,7 +3648,13 @@ class Monitor(threading.Thread):
             nama, pid, nilai = sasaran("cpu")
             if nama and bisa_aksi and nilai >= 5.0:
                 if bukti >= PERBAIKAN_BUKTI:
-                    izin, sebab = self._pb_izin_tutup(nama, cfg)
+                    izin, sebab, minta = self._pb_boleh_tutup(nama, cfg)
+                    if minta:
+                        self._pb_minta_setuju(
+                            nama, "CPU %s tetap kritis %d menit, penyebabnya "
+                            "%s (CPU %.0f%%)"
+                            % (teks.get("CPU", "-"), bukti, nama, nilai))
+                        return
                     if izin:
                         if tutup_proses(pid):
                             self._pb_tutup_nama[nama.lower()] = time.time()
@@ -3213,13 +3663,13 @@ class Monitor(threading.Thread):
                             self._pb_catat(
                                 "menutup program",
                                 "CPU %s tetap kritis %d menit - menutup "
-                                "%s (PID %d, CPU %s%%)%s"
+                                "%s (PID %d, CPU %s%%, jarang dipakai)%s"
                                 % (teks.get("CPU", "-"), bukti, nama, pid,
                                    "%.0f" % nilai,
                                    self._pb_konteks_analisa(nama)))
                             return
                     else:
-                        log("[A] Menutup %s ditunda: %s" % (nama, sebab))
+                        log("[A] Menutup %s ditahan: %s" % (nama, sebab))
                 if turunkan_prioritas(pid) is True:
                     self._pb_catat(
                         "menurunkan prioritas",
@@ -3290,7 +3740,11 @@ class Monitor(threading.Thread):
         tertulis ("chrome (5)"), dan angka CPU-nya dibagi jumlah inti
         CPU jadi persen dari total PC - persis seperti Task Manager.
         Agregat analisa 24 jam tetap per nama proses utuh (dengan
-        .exe) supaya data lama dan Agen Analisis tidak terganggu."""
+        .exe) supaya data lama dan Agen Analisis tidak terganggu.
+
+        v1.14.3: tabel aplikasinya disimpan (self._live_apl) supaya
+        daftar live "Terbanyak RAM" bisa disusun dari bahan yang sama
+        tanpa membaca proses dua kali."""
         aplikasi = {}    # nama kecil -> [nama tampil, cpu, mem, proses]
         agregat = {}
         try:
@@ -3326,11 +3780,65 @@ class Monitor(threading.Thread):
             r[2] += mem
             r[3] += 1
         self._agregat_proses = agregat
+        self._live_apl = aplikasi          # v1.14.3: bahan live_ram()
         baris = sorted(aplikasi.values(),
                        key=lambda r: (r[1], r[2]), reverse=True)[:10]
         ncpu = max(1, getattr(self, "_ncpu", 1) or 1)
         return [{"name": r[0], "cpu": round(r[1] / ncpu, 1),
                  "mem": r[2], "n": r[3]} for r in baris]
+
+    def live_ram(self):
+        """v1.14.3: aplikasi TERBANYAK RAM yang sedang jalan (live).
+
+        Bahan mentahnya sama dengan read_processes (satu baris per
+        aplikasi, semua proses bernama sama dijumlah); bedanya hanya
+        urutan: daftar ini diurut menurut pemakaian RAM, jadi yang
+        terlihat adalah aplikasi pemakan memori terbesar SAAT INI.
+        v1.14.3: memuat 5 teratas saja (permintaan pengguna) - daftar
+        CPU tetap 10.
+        """
+        apl = getattr(self, "_live_apl", None) or {}
+        baris = sorted(apl.values(), key=lambda r: r[2], reverse=True)[:5]
+        ncpu = max(1, getattr(self, "_ncpu", 1) or 1)
+        return [{"name": r[0], "cpu": round(r[1] / ncpu, 1),
+                 "mem": r[2], "n": r[3]} for r in baris]
+
+    def live_gpu(self):
+        """v1.14.3: aplikasi TERBERAT GPU yang sedang jalan (live).
+
+        Sumbernya pembacaan counter "GPU Engine" TERAKHIR oleh
+        gpu_loop (tiap +-GPU_INTERVAL detik) - bukan tiap tick 2
+        detik, karena pembacaannya lewat PowerShell yang lambat.
+        Jam pembacaannya ikut dikirim (gpu_ts) supaya kartu bisa
+        menuliskannya - tetap terlihat hidup dan jujur.
+        v1.14.3: memuat 5 teratas saja (permintaan pengguna).
+        """
+        g = getattr(self, "_gpu", None) or {}
+        apl = g.get("apl") or {}
+        baris = sorted(apl.values(), key=lambda r: r[1], reverse=True)[:5]
+        return [{"name": r[0], "gpu": r[1], "n": r[2]} for r in baris]
+
+    def gpu_loop(self):
+        """v1.14.3: baca pemakaian GPU per aplikasi di thread sendiri.
+
+        Pembacaan lewat PowerShell butuh 1-3 detik; kalau dilakukan
+        di tick 2 detik, dashboard bisa tersendat. Thread ini membaca
+        tiap GPU_INTERVAL detik dan menyimpan hasil TERAKHIR untuk
+        dipakai semua tick. Bila pembacaan gagal, data lama tetap
+        dipakai selama masih segar (< 90 detik) supaya kartu tidak
+        berkedip; setelah itu catatan kegagalannya yang ditampilkan.
+        """
+        while True:
+            try:
+                h = baca_gpu_proses()
+            except Exception as e:
+                log("[!] baca GPU per aplikasi gagal: %r" % (e,))
+                h = None
+            if h is not None:
+                if h.get("apl") or \
+                        time.time() - self._gpu.get("t", 0.0) > 90.0:
+                    self._gpu = h
+            time.sleep(GPU_INTERVAL)
 
     # ---------------------------------------------------------- alamat
     def update_address(self):
@@ -3379,6 +3887,10 @@ class Monitor(threading.Thread):
         except Exception:
             uptime = 0
 
+        proses = self.read_processes()
+        # v1.14.3: hasil pembacaan GPU per aplikasi terakhir (thread
+        # gpu_loop) ikut dikirim untuk kartu "Terberat GPU" live
+        gpu = getattr(self, "_gpu", None) or {}
         self.state = {
             "ts": now,
             "versi": __version__,     # v1.12.1: tampil di kaki dashboard
@@ -3393,7 +3905,11 @@ class Monitor(threading.Thread):
             "temps_note": self._temps_note,
             "net": {"ip": self.ip, "down": down, "up": up},
             "uptime": uptime,
-            "processes": self.read_processes(),
+            "processes": proses,
+            "proses_ram": self.live_ram(),   # v1.14.3: terbanyak RAM live
+            "proses_gpu": self.live_gpu(),   # v1.14.3: terberat GPU live
+            "gpu_catatan": gpu.get("catatan", ""),
+            "gpu_ts": gpu.get("t", 0.0),
             "telegram": telegram_status(),   # v1.8: terlihat di dashboard
         }
         # v1.3: catat sampel ini untuk analisa 24 jam
@@ -3413,6 +3929,12 @@ class Monitor(threading.Thread):
         threading.Thread(target=self.kesehatan_loop, daemon=True).start()
         # v1.13: AGEN PERBAIKAN - memperbaiki PC sendiri saat kritis
         threading.Thread(target=self.perbaikan_loop, daemon=True).start()
+        # v1.14.3: pemakaian GPU per aplikasi (dibaca lambat -> thread
+        # sendiri; hasil terakhirnya yang ditampilkan kartu live)
+        threading.Thread(target=self.gpu_loop, daemon=True).start()
+        # v1.14.3: catat program yang sedang dipakai (bahan agen perbaikan
+        # memilih program mana yang boleh ditutup)
+        threading.Thread(target=self.fokus_loop, daemon=True).start()
         while True:
             t0 = time.time()
             try:
