@@ -427,7 +427,7 @@ Selain ditulis ke alamat_ip.txt, alamat PC dikirim ke bot Telegram
 Anda setiap kali:
   - program dinyalakan
   - IP lokal berubah (misal pindah Wi-Fi / router restart)
-  alamat internet berubah (tunnel dibuat ulang)
+  - alamat internet berubah (tunnel dibuat ulang)
 
 Sejak v1.4, saat program dinyalakan pesan pertama (berisi alamat
 lokal) dikirim SEKETIKA tanpa menunggu tunnel siap; alamat
