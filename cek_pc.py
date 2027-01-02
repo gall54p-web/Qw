@@ -21,6 +21,28 @@ CARA PAKAI
   Periksa hubungan ke repo       : python cek_pc.py --cek-github
   Tes kirim pesan Telegram       : python cek_pc.py --telegram-test
 
+BARU DI VERSI 1.14.4 (laporan harian ringkas + 2 perbaikan)
+----------------------------------------------------------------------
+  - LAPORAN HARIAN TELEGRAM KINI RINGKAS. Dulu laporan jam 20:00
+    memuat 5 program terberat CPU + 5 pemakai RAM terbesar lengkap
+    dengan analisa panjang per program - lebih dari 25 baris di HP.
+    Sekarang: 3 teratas per daftar plus satu baris sebab untuk si
+    terberat; kesimpulan kesehatan dan suhu tetap ikut. Laporan
+    lengkap tetap tersimpan di laporan_24jam.txt.
+  - PESAN ALAMAT SAAT MENYALA TIDAK LAGI DOBEL. Dulu program
+    mengirim pesan "program aktif + IP lokal", lalu begitu tunnel
+    internet siap mengirim LAGI pesan alamat lengkap yang memuat IP
+    lokal & Wi-Fi yang sama - terasa seperti pesan ganda. Sekarang
+    kabar susulannya hanya berisi alamat internet yang baru siap itu.
+  - SENSOR SUHU "MACET" DISEMBUNYIKAN. Pin suhu motherboard yang
+    tidak tersambung apa pun (paling sering "Temperature #3" dst.
+    dari chip Nuvoton/NCT) melapor angka tetap - biasanya 90-an
+    derajat - padahal tidak mengukur kenyataan, sehingga kartu Suhu
+    dan siaga kesehatan jadi menakut-nakuti. Sensor yang nilainya
+    tidak pernah berubah sedikit pun beberapa pembacaan berturut-turut
+    dan nilainya tinggi kini disembunyikan otomatis, dan dimunculkan
+    kembali begitu nilainya benar-benar berubah.
+
 BARU DI VERSI 1.14.3 (RAM & GPU live; riwayat 24 jam kini murni
 ----------------------------------------------------------------------
   - KARTU "APLIKASI TERBERAT" KINI TIGA DAFTAR LIVE. Di bawah
@@ -442,7 +464,7 @@ except ImportError:
     print("    python -m pip install psutil")
     sys.exit(1)
 
-__version__ = "1.14.3"
+__version__ = "1.14.4"
 IS_WINDOWS = platform.system() == "Windows"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TUNNEL_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
@@ -1006,7 +1028,16 @@ def telegram_kirim_pesanan():
     if kunci != TG["last_key"]:         # alamat berubah -> kabari lagi
         if time.time() - TG["last_time"] < 30:
             return
-        if kirim_telegram(pesan_alamat(ip)):
+        # v1.14.4: bila yang baru hanyalah alamat internet (tunnel baru
+        # saja siap / berganti), kirim kabar SINGKAT saja - IP lokal &
+        # Wi-Fi sudah dibawa pesan sebelumnya, tidak ditulis dua kali.
+        lama = TG["last_key"]
+        if lama and lama[0] == ip and TUNNEL_URL and lama[1] != TUNNEL_URL:
+            pesan = "[CekPC] %s - alamat internet siap:\n%s" \
+                % (tag_nama(), TUNNEL_URL)
+        else:
+            pesan = pesan_alamat(ip)
+        if kirim_telegram(pesan):
             TG["last_key"] = kunci      # terkirim: tidak perlu dikirim lagi
         TG["last_time"] = time.time()
 
@@ -1958,8 +1989,33 @@ def analisa_ringkas(data, now):
     }
 
 
-def analisa_teks(ringkas, hostname):
-    """Susun teks laporan 24 jam (untuk Telegram dan laporan_24jam.txt)."""
+def analisa_teks(ringkas, hostname, singkat=False):
+    """Susun teks laporan 24 jam (untuk Telegram dan laporan_24jam.txt).
+
+    v1.14.4: singkat=True dipakai laporan harian Telegram - hanya 3
+    teratas per daftar tanpa rincian panjang, supaya pesan di HP tetap
+    ringkas tapi jelas. Laporan di laporan_24jam.txt tetap lengkap.
+    """
+    if singkat:
+        judul = "[CekPC] Laporan 24 jam - %s" % (hostname or "PC")
+        if 0 < ringkas.get("jam", 0) < 24:
+            judul += " (baru %d jam data)" % ringkas["jam"]
+        baris = [judul, "", "Terberat CPU:"]
+        if ringkas["cpu"]:
+            for i, r in enumerate(ringkas["cpu"][:3], 1):
+                baris.append("  %d. %s - rata %s%%, puncak %s%%"
+                             % (i, r["name"], r["avg"], r["puncak"]))
+        else:
+            baris.append("  (data belum cukup)")
+        baris.append("Terbanyak RAM:")
+        if ringkas["ram"]:
+            for i, r in enumerate(ringkas["ram"][:3], 1):
+                baris.append("  %d. %s - rata %s, puncak %s"
+                             % (i, r["name"], fmt_size(r["avg"]),
+                                fmt_size(r["puncak"])))
+        else:
+            baris.append("  (data belum cukup)")
+        return "\n".join(baris)
     baris = ["[CekPC] Laporan 24 jam - %s" % (hostname or "PC"),
              "data %d jam terakhir" % ringkas.get("jam", 0), "",
              "Paling memberatkan CPU:"]
@@ -2235,8 +2291,32 @@ def analisa_kenapa(data, now, total_ram=None):
         return kosong
 
 
-def analisa_kenapa_teks(k):
-    """Teks 'kenapa berat' untuk laporan Telegram & laporan_24jam.txt."""
+def _kenapa_inti(daftar):
+    """Bagian inti satu alasan (potongan sebelum ' - ') - dipakai laporan
+    singkat Telegram (v1.14.4): satu baris per program, cukup intinya."""
+    if not daftar:
+        return "-"
+    return daftar[0].split(" - ")[0].strip()
+
+
+def analisa_kenapa_teks(k, singkat=False):
+    """Teks 'kenapa berat' untuk laporan Telegram & laporan_24jam.txt.
+
+    v1.14.4: singkat=True (laporan harian Telegram) menghasilkan satu
+    baris per program dengan sebab utamanya saja.
+    """
+    if singkat:
+        c, r = (k or {}).get("cpu"), (k or {}).get("ram")
+        if not c and not r:
+            return ""
+        baris = [""]
+        if c:
+            baris.append("CPU terberat: %s - %s"
+                         % (c["name"], _kenapa_inti(c["kenapa"])))
+        if r:
+            baris.append("RAM terbesar: %s - %s"
+                         % (r["name"], _kenapa_inti(r["kenapa"])))
+        return "\n".join(baris)
     baris = ["", "ANALISA AGEN - program terberat & sebabnya:"]
     if not k or (not k.get("cpu") and not k.get("ram")):
         baris.append("  " + ((k or {}).get("catatan") or "data belum cukup"))
@@ -2278,6 +2358,14 @@ SUHU_EMOJI = {"ok": "\U0001F7E2",     # bulatan hijau
               "warn": "\U0001F7E0",   # bulatan oranye
               "crit": "\U0001F534",   # bulatan merah
               "na": "\u26aa"}         # bulatan putih
+
+# v1.14.4: sensor suhu "macet" (nilai tidak pernah berubah sedikit pun)
+# disembunyikan setelah terbukti beberapa pembacaan berturut-turut -
+# pin suhu motherboard yang tidak tersambung apa pun (paling sering
+# "Temperature #3" dst. dari chip Nuvoton/NCT) melapor angka tetap
+# 90-an derajat padahal bukan pengukuran sungguhan.
+SUHU_MACET_BACA = 12          # x pembacaan berturut-turut bernilai sama persis
+SUHU_MACET_MIN = 70.0         # ... dan nilainya minimal sebesar ini
 
 
 def suhu_level(v):
@@ -3021,6 +3109,7 @@ class Monitor(threading.Thread):
         self._disks = []
         self._temps = []
         self._temps_note = ""
+        self._temps_macet = {}    # v1.14.4: label -> keadaan sensor macet
         # v1.3: data analisa 24 jam (dimuat dari file agar tak hilang saat restart)
         self.analisa = analisa_buka()
         analisa_bersihkan(self.analisa, time.time())
@@ -3189,6 +3278,48 @@ class Monitor(threading.Thread):
                                 "diminta memasang PawnIO.")
         return hasil
 
+    def _saring_suhu_macet(self, temps):
+        """v1.14.4: buang sensor suhu yang "macet" dari daftar tampilan.
+
+        Pin suhu motherboard yang tidak tersambung apa pun (paling
+        sering "Temperature #3" dst. dari chip Nuvoton/NCT) melapor
+        angka tetap - biasanya 90-an derajat - padahal tidak mengukur
+        kenyataan. Sensor yang selama SUHU_MACET_BACA pembacaan
+        berturut-turut bernilai sama persis DAN nilainya >=
+        SUHU_MACET_MIN dianggap macet dan disembunyikan dari kartu
+        Suhu, laporan, dan siaga kesehatan. Begitu nilainya benar-benar
+        berubah, sensor dianggap hidup lagi dan langsung dimunculkan -
+        suhu sungguhan tidak pernah hilang lama.
+        """
+        hasil = []
+        for t in temps:
+            d = self._temps_macet.setdefault(
+                t["label"], {"nilai": None, "sama": 0, "macet": False})
+            if d["nilai"] == t["value"]:
+                d["sama"] += 1
+            else:
+                if d["macet"]:
+                    d["macet"] = False
+                    log("[i] Sensor suhu %s kembali hidup (nilainya berubah) "
+                        "- dimunculkan lagi." % t["label"])
+                d["nilai"] = t["value"]
+                d["sama"] = 1
+            if d["macet"]:
+                continue                      # sudah terbukti macet: lewati
+            if d["sama"] >= SUHU_MACET_BACA and t["value"] >= SUHU_MACET_MIN:
+                d["macet"] = True
+                log("[i] Sensor suhu %s disembunyikan: selalu %s derajat "
+                    "tanpa pernah berubah - kemungkinan besar pin yang "
+                    "tidak tersambung, bukan suhu sungguhan."
+                    % (t["label"], t["value"]))
+                continue
+            hasil.append(t)
+        if not hasil and temps:
+            self._temps_note = ("sensor terbaca tapi nilainya tidak pernah "
+                                "berubah (macet) - disembunyikan; menunggu "
+                                "sensor yang benar-benar hidup")
+        return hasil
+
     def saat_coba_suhu(self, kosong):
         """v1.8: jadwal percobaan menyalakan sensor - tidak berhenti di 3x.
 
@@ -3202,9 +3333,14 @@ class Monitor(threading.Thread):
         kosong = 0        # jumlah pembacaan suhu kosong berturut-turut (v1.7)
         while True:
             try:
-                self._temps = self.read_temperatures()
+                mentah = self.read_temperatures()
             except Exception:
-                self._temps = []
+                mentah = []
+            # v1.14.4: sensor "macet" (nilai tak pernah berubah) disembunyikan
+            # dari tampilan/laporan/siaga. Keberadaannya tetap dihitung
+            # sebagai "sensor terbaca" (LHM hidup), jadi tidak memicu usaha
+            # menyalakan ulang sensor.
+            self._temps = self._saring_suhu_macet(mentah)
             # v1.7: suhu kosong di Windows dipulihkan sendiri: +-1 menit
             # setelah menyala, lalu tiap +-10 menit, maksimal 3 kali per
             # sesi (setiap percobaan bisa memunculkan jendela izin Windows
@@ -3214,7 +3350,7 @@ class Monitor(threading.Thread):
             # unduhan dicoba lagi tiap +-2,5 menit TANPA batas dan
             # tanpa jendela izin; begitu file jadi, jadwal menyalakan
             # sensor dimulai dari baru.
-            if IS_WINDOWS and not self._temps:
+            if IS_WINDOWS and not mentah:
                 kosong += 1
                 try:
                     if not os.path.isfile(LHM_EXE):
@@ -4030,10 +4166,13 @@ class Monitor(threading.Thread):
         hari = time.strftime("%Y-%m-%d", kini)
         if kini.tm_hour < LAPOR_JAM or self.analisa.get("lapor_hari") == hari:
             return
+        # v1.14.4: laporan Telegram kini singkat (3 teratas + sebab utamanya);
+        # laporan lengkap tetap tersimpan di laporan_24jam.txt.
         teks = analisa_teks(analisa_ringkas(self.analisa, time.time()),
-                            self.hostname)
+                            self.hostname, singkat=True)
         # v1.13: AGEN ANALISIS - kenapa program terberat jadi seberat itu
-        teks += analisa_kenapa_teks(analisa_kenapa(self.analisa, time.time()))
+        teks += analisa_kenapa_teks(analisa_kenapa(self.analisa, time.time()),
+                                    singkat=True)
         # v1.12: laporan harian membawa kesimpulan kesehatan komponen
         kh = self.kesehatan or {}
         if kh.get("komponen"):
