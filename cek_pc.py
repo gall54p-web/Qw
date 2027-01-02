@@ -21,6 +21,17 @@ CARA PAKAI
   Periksa hubungan ke repo       : python cek_pc.py --cek-github
   Tes kirim pesan Telegram       : python cek_pc.py --telegram-test
 
+BARU DI VERSI 1.14.2 (nama PC di setiap pesan Telegram)
+----------------------------------------------------------------------
+  - SEMUA pesan yang dikirim ke bot Telegram kini menyebut NAMA PC
+    pengirimnya: siaga kesehatan kritis dan pulihnya, tindakan Agen
+    Perbaikan, pemberitahuan memasang pembaruan, sampai pesan
+    percobaan --telegram-test. Dulu hanya pesan alamat dan laporan
+    harian yang menyebut nama PC; pesan lain hanya menulis "PC" -
+    bila beberapa PC memakai bot yang sama, tidak ketahuan PC mana
+    yang sedang berkabar. Sekarang setiap pesan langsung menyebut
+    namanya.
+
 BARU DI VERSI 1.14.1 (versi baru di repo kini SELALU terdeteksi)
 ----------------------------------------------------------------------
   - PEMBARUAN BARU TIDAK TERDETEKSI - DIPERBAIKI. Penyebabnya ada
@@ -393,7 +404,7 @@ except ImportError:
     print("    python -m pip install psutil")
     sys.exit(1)
 
-__version__ = "1.14.1"
+__version__ = "1.14.2"
 IS_WINDOWS = platform.system() == "Windows"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TUNNEL_URL_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
@@ -674,6 +685,15 @@ def ps_json(cmd, timeout=4.0):
 #  TELEGRAM - kirim alamat PC ke bot Telegram Anda
 # ==================================================================
 
+def tag_nama():
+    """v1.14.2: nama PC ini untuk disebut di setiap pesan Telegram.
+
+    Bila beberapa PC memakai bot yang sama, tiap pesan harus jelas
+    PC mana yang berkabar - dulu sebagian pesan hanya menulis "PC".
+    """
+    return (platform.node() or "PC").strip()[:30] or "PC"
+
+
 TEMPLATE_TELEGRAM = """\
 # CekPC - pengaturan notifikasi Telegram
 # --------------------------------------
@@ -841,7 +861,7 @@ def _kirim_telegram(teks):
 
 def pesan_alamat(ip):
     """Susun pesan alamat PC untuk Telegram."""
-    baris = ["[CekPC] " + (platform.node() or "PC")]
+    baris = ["[CekPC] " + tag_nama()]
     baris.append("IP lokal      : " + ip)
     if ip != "127.0.0.1":
         baris.append("Satu Wi-Fi    : http://%s:%d" % (ip, PORT))
@@ -856,8 +876,9 @@ def pesan_mulai(st, ip):
     internet dikirim lagi lewat telegram_alamat begitu tunnel siap.
     """
     baris = ["[CekPC] v%s aktif" % __version__]
-    if st.get("hostname"):
-        baris.append("PC            : %s" % st["hostname"])
+    # v1.14.2: nama PC selalu tertulis - data monitor bisa saja masih
+    # kosong saat pesan pertama ini dikirim (sebelum tick pertama)
+    baris.append("PC            : %s" % (st.get("hostname") or tag_nama()))
     if st.get("os"):
         baris.append("Sistem        : %s" % st["os"])
     baris.append("IP lokal      : " + ip)
@@ -955,7 +976,7 @@ def telegram_siaga_kesehatan():
     if kritis:
         if time.time() - TG["sehat_t"] < SEHAT_SEMBUH_JEDA:
             return
-        baris = ["[CekPC] KESEHATAN PC: KRITIS"]
+        baris = ["[CekPC] KESEHATAN %s: KRITIS" % tag_nama()]
         for k in kritis[:6]:
             teks_k = k["teks"]
             if k["nama"] == "Suhu":   # v1.12.1: suhu diberi tanda merah
@@ -968,7 +989,7 @@ def telegram_siaga_kesehatan():
             TG["sehat_pulih"] = False
     elif (kh.get("status") == "ok" and TG["sehat_t"]
           and not TG["sehat_pulih"]):
-        if kirim_telegram("[CekPC] Kesehatan PC kembali SEHAT."):
+        if kirim_telegram("[CekPC] Kesehatan %s kembali SEHAT." % tag_nama()):
             TG["sehat_pulih"] = True
 
 
@@ -1005,8 +1026,9 @@ def telegram_test():
         log("    Cara lengkap ada di PANDUAN.txt, bagian TELEGRAM.")
         return 1
     log("[i] Mengirim pesan percobaan ke chat %s ..." % TG["chat"])
-    if kirim_telegram("[CekPC] Percobaan kirim berhasil.\n"
-                      "Program siap mengirim alamat PC ke sini."):
+    if kirim_telegram("[CekPC] Percobaan kirim dari %s berhasil.\n"
+                      "Program siap mengirim alamat PC ke sini."
+                      % tag_nama()):
         log("[ok] Terkirim. Cek aplikasi Telegram Anda.")
         return 0
     log("[X] Gagal terkirim." + (" Sebab: %s." % TG["err"] if TG["err"] else ""))
@@ -1360,7 +1382,8 @@ def update_loop():
             v = cek_versi_baru()
             if v and v != _sudah_dipasang:
                 log("[i] Versi baru di GitHub: v%s. Memasang..." % v)
-                kirim_telegram("[CekPC] Memasang pembaruan v%s dari GitHub..." % v)
+                kirim_telegram("[CekPC] %s: memasang pembaruan v%s dari GitHub..."
+                               % (tag_nama(), v))
                 if terapkan_pembaruan(v):
                     _sudah_dipasang = v
                     if LATAR:
@@ -2732,7 +2755,7 @@ class Monitor(threading.Thread):
         self.lock = threading.Lock()
         self.state = {}
         self.kesehatan = kesehatan_kosong()   # v1.12: status seluruh komponen
-        self.hostname = platform.node() or "PC"
+        self.hostname = tag_nama()   # v1.14.2: seragam dengan pesan Telegram
         self.os_name = "%s %s (%s)" % (platform.system(), platform.release(), platform.machine())
         self.cpu_name = ""
         self.ip = local_ip()
@@ -3026,8 +3049,8 @@ class Monitor(threading.Thread):
         jam = time.strftime("%H:%M")
         log("[A] Agen Perbaikan %s - %s" % (jam, detail))
         if ke_telegram:
-            kirim_telegram("[CekPC] AGEN PERBAIKAN bertindak (%s)\n%s: %s"
-                           % (jam, tindakan, detail))
+            kirim_telegram("[CekPC] AGEN PERBAIKAN %s bertindak (%s)\n%s: %s"
+                           % (tag_nama(), jam, tindakan, detail))
 
     def _pb_izin_tutup(self, nama, cfg):
         """Periksa semua pagar pengaman sebelum menutup program."""
