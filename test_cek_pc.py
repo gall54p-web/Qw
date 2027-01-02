@@ -1097,6 +1097,7 @@ def tes_v1_12_2():
     urls = cek_pc.url_file("tes.txt", segarkan=True)
     assert all("segarkan=" not in u for u in urls[:2]), urls   # raw tetap polos
     assert "segarkan=" in urls[2] and "cdn.jsdelivr.net" in urls[2], urls
+
     kode_a = '__version__ = "9.9"\n'                    # versi baru di repo
     kode_b_lama = 'X = 1\n'                             # tanpa penanda = tua
     kode_b_baru = 'CEK_PC_B_VERSI = "9.9"\n'
