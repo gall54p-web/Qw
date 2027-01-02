@@ -22,7 +22,8 @@ BARU DI VERSI 1.14.3  (RAM & GPU live; riwayat 24 jam kini murni tugas Agen Anal
      atau PC terasa berat padahal CPU-nya santai.
    Daftar CPU dan RAM diperbarui tiap 2 detik. Daftar GPU tiap
    +-15 detik (pembacaannya lebih berat; jam pembacaannya tertulis
-   di judul daftarnya supaya jelas tetap hidup).
+   di judul daftarnya supaya jelas tetap hidup). Daftar CPU
+   memuat 10 aplikasi; daftar RAM dan GPU masing-masing 5 teratas.
 
 2. KARTU "RIWAYAT 24 JAM" DIHAPUS DARI DASHBOARD
    Dashboard kini murni menampilkan keadaan SEKARANG. Pencatatan
@@ -32,7 +33,28 @@ BARU DI VERSI 1.14.3  (RAM & GPU live; riwayat 24 jam kini murni tugas Agen Anal
    laporan_24jam.txt. Data yang dicatat tidak berkurang - hanya
    tampilannya di dashboard yang dirapikan.
 
-3. CATATAN TENTANG DAFTAR GPU
+3. AGEN PERBAIKAN KINI PINTAR MEMILIH YANG BOLEH DITUTUP
+   Dulu, begitu PC kritis sekitar 3 menit, agen bisa menutup
+   program apa pun yang paling memberatkan - termasuk yang sedang
+   Anda kerjakan. Sekarang ia membedakan dulu:
+   - Program yang MASIH DIPAKAI (jendelanya sedang aktif, atau
+     dipakai dalam 3,5 jam terakhir) TIDAK PERNAH ditutup.
+     Paling jauh memorinya dipangkas dan prioritasnya diturunkan
+     - pekerjaan Anda tidak hilang.
+   - Program yang jarang dipakai / bukan rutinitas sehari boleh
+     ditutup sendiri seperti sebelumnya.
+   - Program yang RUTIN dipakai (total 30 menit atau lebih, atau
+     dipakai di 2 hari berbeda) hanya boleh ditutup setelah Anda
+     MENYETUJUI lewat Telegram. Agen mengirim penjelasannya
+     (program apa, keadaan PC-nya, kapan terakhir dipakai); balas
+     YA untuk mengizinkan atau TIDAK untuk menolak. Tanpa jawaban
+     dalam 30 menit: tidak ditutup. Penolakan diingat 6 jam -
+     tidak ditanya berulang-ulang.
+   Pemakaian program dicatat otomatis (jendela mana yang aktif)
+   di file pemakaian_aplikasi.json; file itu aman dihapus bila
+   ingin mengulang pencatatan dari nol.
+
+4. CATATAN TENTANG DAFTAR GPU
    Pemakaian GPU per aplikasi dibaca dari fitur bawaan Windows 10
    versi 1709 (Fall Creators Update) ke atas. Di Windows lebih lama,
    daftar "Terberat GPU" menuliskan penyebabnya sendiri; daftar CPU
@@ -638,8 +660,9 @@ INFO YANG DITAMPILKAN
                60 menit; satu titik 24 jam = rata-rata per menit)
 - Proses     : aplikasi terberat yang sedang berjalan SAAT INI,
                live - tiga daftar: Terberat CPU & Terbanyak RAM
-               (tiap 2 detik) dan Terberat GPU (tiap +-15 detik),
-               satu baris per aplikasi (v1.14 & v1.14.3)
+               (tiap 2 detik; CPU 10 baris, RAM 5 teratas) dan
+               Terberat GPU (tiap +-15 detik, 5 teratas), satu
+               baris per aplikasi (v1.14 & v1.14.3)
 - Riwayat 24 jam: aplikasi paling memberatkan CPU & RAM sepanjang
                    hari (rata-rata dan puncak) - sejak v1.14.3
                    ditampilkan Agen Analisis saja (kartu "Agen
