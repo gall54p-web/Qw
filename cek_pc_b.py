@@ -1101,7 +1101,7 @@ def start_background(args):
     else:
         log("[i] Notifikasi Telegram belum aktif. Isi config_telegram.txt -")
         log("    v1.8: tanpa restart, begitu disimpan langsung aktif sendiri")
-        log("    (caranya di PANDUAN.txt).")
+        log("    (carinya di PANDUAN.txt).")
     # v1.4: browser di PC tidak lagi dibuka otomatis - dashboard
     # ditujukan dibuka dari HP/iPhone, bukan di PC sendiri.
 
