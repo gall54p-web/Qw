@@ -1185,7 +1185,6 @@ def tes_v1_12_2():
 
 
 
-
 def tes_v1_13():
     """v1.13: Agen Perbaikan + Agen Analisis."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -1934,6 +1933,131 @@ def tes_v1_14_3():
           "lulus.")
 
 
+def tes_v1_14_4():
+    """v1.14.4: laporan harian Telegram jadi ringkas, kabar alamat
+    internet tidak lagi mengulang IP lokal, dan sensor suhu yang macet
+    (nilainya tidak pernah berubah - pin tak tersambung) disembunyikan."""
+    assert cek_pc.versi_tuple(cek_pc.__version__) >= (1, 14, 4), cek_pc.__version__
+
+    # ---- 1) laporan singkat: 3 teratas per daftar + sebab utamanya ----
+    r = {"jam": 24,
+         "cpu": [{"name": "a.exe", "avg": 10.0, "puncak": 30.0, "aktif": 24},
+                 {"name": "b.exe", "avg": 5.0, "puncak": 8.0, "aktif": 24},
+                 {"name": "c.exe", "avg": 3.0, "puncak": 4.0, "aktif": 24},
+                 {"name": "d.exe", "avg": 2.0, "puncak": 3.0, "aktif": 10}],
+         "ram": [{"name": "a.exe", "avg": 2 * 1024 ** 3,
+                  "puncak": 3 * 1024 ** 3, "aktif": 24},
+                 {"name": "e.exe", "avg": 1 * 1024 ** 3,
+                  "puncak": 2 * 1024 ** 3, "aktif": 24},
+                 {"name": "f.exe", "avg": 512 * 1048576,
+                  "puncak": 900 * 1048576, "aktif": 24},
+                 {"name": "g.exe", "avg": 100 * 1048576,
+                  "puncak": 200 * 1048576, "aktif": 24}]}
+    penuh = cek_pc.analisa_teks(r, "PC-KU")
+    singkat = cek_pc.analisa_teks(r, "PC-KU", singkat=True)
+    assert len(singkat.split("\n")) < len(penuh.split("\n"))    # makin pendek
+    assert singkat.count("\n") <= 10, singkat
+    for nama in ("a.exe", "b.exe", "c.exe", "e.exe", "f.exe"):
+        assert nama in singkat, nama
+    for nama in ("d.exe", "g.exe"):                # hanya 3 teratas
+        assert nama not in singkat, nama
+    assert "(baru" not in singkat                   # data genap 24 jam
+    r["jam"] = 5
+    assert "(baru 5 jam data)" in cek_pc.analisa_teks(r, "PC-KU", singkat=True)
+    # laporan lengkap (laporan_24jam.txt) tidak berubah
+    assert "Paling memberatkan CPU:" in penuh and "data 24 jam terakhir" in penuh
+
+    k = {"cpu": {"name": "a.exe", "avg": 10.0, "puncak": 30.0, "aktif": 24,
+                 "proses": 3,
+                 "kenapa": ["bekerja nyaris tanpa henti - tercatat aktif di "
+                            "24 dari 24 jam tanpa jeda berarti"]},
+         "ram": {"name": "a.exe", "avg": 2 * 1024 ** 3,
+                 "puncak": 3 * 1024 ** 3, "aktif": 24, "proses": 3,
+                 "kenapa": ["pemakaian stabil di sekitar 2.0 GB sepanjang "
+                            "hari - program memang menampung banyak data"]},
+         "catatan": ""}
+    ks = cek_pc.analisa_kenapa_teks(k, singkat=True)
+    assert "CPU terberat: a.exe" in ks and "bekerja nyaris tanpa henti" \
+        in ks, ks
+    assert "tanpa jeda berarti" not in ks, ks      # cukup bagian intinya
+    assert "RAM terbesar: a.exe" in ks and "pemakaian stabil di sekitar " \
+        "2.0 GB" in ks, ks
+    assert cek_pc.analisa_kenapa_teks({"cpu": None, "ram": None},
+                                      singkat=True) == ""
+    assert "ANALISA AGEN" in cek_pc.analisa_kenapa_teks(k)   # versi penuh utuh
+
+    # ---- 2) tunnel siap -> kabar SINGKAT, IP lokal tidak diulang ----
+    terkirim = []
+    asli_TG = dict(cek_pc.TG)
+    asli_kirim = cek_pc.kirim_telegram
+    port_lama, tun_lama = cek_pc.PORT, cek_pc.TUNNEL_URL
+    try:
+        cek_pc.kirim_telegram = lambda t: terkirim.append(t) or True
+        cek_pc.PORT = 8000
+        cek_pc.TG.update({"token": "t", "chat": "1", "on": True, "siap": True,
+                          "last_key": ("192.168.1.5", None), "last_time": 0.0,
+                          "err_time": 0.0, "mulai_terkirim": True,
+                          "kirim_ip": "192.168.1.5", "kirim_key": None})
+        cek_pc.TUNNEL_URL = "https://baru-cek.trycloudflare.com"
+        cek_pc.telegram_alamat("192.168.1.5")       # hanya internet yang baru
+        cek_pc.telegram_kirim_pesanan()
+        assert len(terkirim) == 1, terkirim
+        assert "192.168.1.5" not in terkirim[0], terkirim[0]   # tidak dobel
+        assert "Satu Wi-Fi" not in terkirim[0], terkirim[0]
+        assert "baru-cek.trycloudflare.com" in terkirim[0], terkirim[0]
+        # IP lokal benar-benar berubah -> pesan alamat lengkap seperti biasa
+        cek_pc.TG["last_key"] = ("192.168.1.5", cek_pc.TUNNEL_URL)
+        cek_pc.TG["last_time"] = 0.0
+        cek_pc.telegram_alamat("192.168.1.77")
+        cek_pc.telegram_kirim_pesanan()
+        assert len(terkirim) == 2 and "192.168.1.77" in terkirim[1], terkirim
+        assert "Satu Wi-Fi" in terkirim[1], terkirim[1]
+    finally:
+        cek_pc.kirim_telegram = asli_kirim
+        cek_pc.TG.clear(); cek_pc.TG.update(asli_TG)
+        cek_pc.PORT, cek_pc.TUNNEL_URL = port_lama, tun_lama
+
+    # ---- 3) sensor suhu macet (tetap 90+ derajat) disembunyikan ----
+    mon = cek_pc.Monitor.__new__(cek_pc.Monitor)
+    mon._temps_macet = {}
+    mon._temps_note = ""
+    tampil = None
+    for i in range(cek_pc.SUHU_MACET_BACA):
+        tampil = mon._saring_suhu_macet(
+            [{"label": "Temperature #3", "value": 92.0},
+             {"label": "CPU Package", "value": 45.0 + 0.1 * i}])
+        if i < cek_pc.SUHU_MACET_BACA - 1:
+            assert len(tampil) == 2, tampil   # belum terbukti: masih tampil
+    assert [t["label"] for t in tampil] == ["CPU Package"], tampil
+    # masih macet -> tetap tersembunyi; nilainya berubah -> hidup lagi
+    assert len(mon._saring_suhu_macet(
+        [{"label": "Temperature #3", "value": 92.0},
+         {"label": "CPU Package", "value": 50.0}])) == 1
+    hidup = mon._saring_suhu_macet(
+        [{"label": "Temperature #3", "value": 93.5},
+         {"label": "CPU Package", "value": 50.0}])
+    assert len(hidup) == 2 and hidup[0]["value"] == 93.5, hidup
+    # macet tapi nilainya rendah -> tetap dimunculkan (bisa jadi sungguhan)
+    mon2 = cek_pc.Monitor.__new__(cek_pc.Monitor)
+    mon2._temps_macet = {}
+    mon2._temps_note = ""
+    for _ in range(cek_pc.SUHU_MACET_BACA * 2):
+        tampil2 = mon2._saring_suhu_macet(
+            [{"label": "Temperature #5", "value": 40.0}])
+    assert tampil2 == [{"label": "Temperature #5", "value": 40.0}], tampil2
+    # satu-satunya sensor macet -> daftar kosong + catatan yang menjelaskan
+    mon3 = cek_pc.Monitor.__new__(cek_pc.Monitor)
+    mon3._temps_macet = {}
+    mon3._temps_note = ""
+    for _ in range(cek_pc.SUHU_MACET_BACA):
+        tampil3 = mon3._saring_suhu_macet(
+            [{"label": "Temperature #7", "value": 88.0}])
+    assert tampil3 == [] and mon3._temps_note, mon3._temps_note
+
+    print("Cek fitur v1.14.4 (laporan ringkas + alamat tanpa dobel + "
+          "sensor macet) lulus.")
+
+
 def main():
     assert cek_pc.suhu_dari_lhm(DATA) == HARAPAN, cek_pc.suhu_dari_lhm(DATA)
 
@@ -2036,6 +2160,7 @@ def main():
     tes_v1_14_1()
     tes_v1_14_2()
     tes_v1_14_3()
+    tes_v1_14_4()
     print("Semua cek lulus.")
 
 
