@@ -1101,7 +1101,7 @@ def start_background(args):
     else:
         log("[i] Notifikasi Telegram belum aktif. Isi config_telegram.txt -")
         log("    v1.8: tanpa restart, begitu disimpan langsung aktif sendiri")
-        log("    (carinya di PANDUAN.txt).")
+        log("    (caranya di PANDUAN.txt).")
     # v1.4: browser di PC tidak lagi dibuka otomatis - dashboard
     # ditujukan dibuka dari HP/iPhone, bukan di PC sendiri.
 
@@ -1313,7 +1313,7 @@ def main():
         % (REPO_OWNER, REPO_NAME, REPO_CADANGAN))
     if not GH["token"]:
         log("               repo utama privat: token belum diisi di")
-        log("               config_github.txt (carinya: PANDUAN.txt)")
+        log("               config_github.txt (caranya: PANDUAN.txt)")
     log("  Live       : CPU, RAM, dan GPU per aplikasi (v1.14.3)")
     log("  Analisa    : beban 24 jam dicatat & dianalisa Agen Analisis")
     log("  Kesehatan  : seluruh komponen diperiksa tiap 1 menit (v1.12)")
