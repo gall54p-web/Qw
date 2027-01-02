@@ -1,5 +1,5 @@
 ======================================================================
-  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.14)
+  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.14.1)
 ======================================================================
 
 APA INI?
@@ -9,6 +9,30 @@ suhu, jaringan, dan aplikasi paling berat) pada sebuah halaman
 web. Halaman itu bisa dibuka lewat Safari di iPhone, baik saat
 iPhone berada di Wi-Fi yang sama dengan PC, maupun dari mana
 saja lewat internet (mode tunnel).
+
+BARU DI VERSI 1.14.1  (versi baru di repo kini SELALU terdeteksi)
+----------------------------------------------------------------------------------
+1. PENYEBAB "PEMBARUAN TIDAK TERDETEKSI" DITEMUKAN
+   Versi baru yang sudah terbit di repo ternyata bisa tidak
+   terlihat oleh PC, karena dua hal:
+   a. SINGGAHAN CDN. Pemeriksaan version.txt bisa mendapat salinan
+      LAMA yang disimpan jaringan CDN (raw GitHub menyimpan +-5
+      menit; CDN jsdelivr jauh lebih lama) - PC menunggu padahal
+      versi barunya sudah ada.
+   b. JARINGAN YANG HANYA BISA KE jsdelivr. PC yang jaringannya
+      memblokir raw GitHub (umum di kantor/ISP tertentu) hanya
+      melihat repo cadangan CPU - yang versinya bisa tertinggal -
+      sehingga versi terbaru tidak pernah terlihat.
+
+2. PERBAIKANNYA
+   - Pemeriksaan versi kini SELALU meminta salinan segar: alamat
+     diberi penanda unik tiap kali diperiksa sehingga singgahan
+     CDN dilompati. Berlaku juga untuk berkas program yang
+     diunduh saat memperbarui.
+   - Ditambah sumber cadangan baru: CDN jsdelivr untuk repo UTAMA.
+     PC yang hanya bisa mencapai jsdelivr kini tetap melihat
+     versi terbaru. (Sumber repo CPU tetap ada, tapi paling
+     akhir karena bisa tertinggal versinya.)
 
 BARU DI VERSI 1.14  (aplikasi terberat LIVE + kartu agen diperbaiki)
 ----------------------------------------------------------------------------------
@@ -403,7 +427,7 @@ Selain ditulis ke alamat_ip.txt, alamat PC dikirim ke bot Telegram
 Anda setiap kali:
   - program dinyalakan
   - IP lokal berubah (misal pindah Wi-Fi / router restart)
-  - alamat internet berubah (tunnel dibuat ulang)
+  alamat internet berubah (tunnel dibuat ulang)
 
 Sejak v1.4, saat program dinyalakan pesan pertama (berisi alamat
 lokal) dikirim SEKETIKA tanpa menunggu tunnel siap; alamat
@@ -738,6 +762,19 @@ MASALAH UMUM
     Riwayat mulai terisi beberapa menit setelah program berjalan.
     Data 24 jam penuh tercapai bila program/PC menyala cukup lama;
     selama itu, ringkasan memakai data yang sudah terkumpul.
+
+[X] Pembaruan tidak terdeteksi / versi tidak naik-naik
+    Sejak v1.14.1 pemeriksaan versi selalu meminta salinan segar
+    (singgahan CDN dilompati) dan ada sumber cadangan jsdelivr untuk
+    repo utama, jadi versi baru terlihat dalam hitungan menit setelah
+    diterbitkan. Bila sebuah PC tetap tidak mau memperbarui:
+    1. Jalankan di PC itu:  python cek_pc.py --cek-github
+       Baris "Terbaca dari repo ..." menunjukkan versi yang terlihat
+       dan dari sumber mana.
+    2. Bila tulisannya "cadangan" terus padahal internet hidup,
+       jaringan PC itu kemungkinan memblokir GitHub langsung -
+       pembaruan tetap jalan lewat CDN jsdelivr, hanya lebih lambat.
+    3. Paksa sekarang:  python cek_pc.py --update
 
 [X] Pembaruan otomatis gagal
     - Butuh internet aktif; program mencoba lagi 6 jam kemudian.

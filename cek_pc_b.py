@@ -8,7 +8,7 @@
 # v1.12.2: penanda usia berkas ini - cek_pc.py membandingkannya dengan
 # versinya sendiri; bila tidak sama (pasangan berkas tidak seumur),
 # pasangan yang benar diunduh lagi otomatis.
-CEK_PC_B_VERSI = "1.14.0"
+CEK_PC_B_VERSI = "1.14.1"
 
 # ==================================================================
 #  TUNNEL CLOUDFLARE (akses dari internet)

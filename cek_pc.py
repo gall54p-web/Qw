@@ -118,17 +118,17 @@ BARU DI VERSI 1.12.2 (kartu Kesehatan Komponen tidak pernah hilang lagi)
 BARU DI VERSI 1.12.1 (suhu berwarna merah-hijau - ringkas tapi detail)
 ----------------------------------------------------------------------
   - KOTAK SUHU DI DASHBOARD KINI BERWARNA. Tampilan tetap ringkas
-  (nama sensor + angka) tapi angkanya diberi warna: HIJAU = normal
-  (di bawah 70 derajat), ORANYE = mulai panas (70-85), MERAH =
-  kepanasan (di atas 85) - sekali lirik langsung ketahuan sensor
-  mana yang perlu diperhatikan.
+    (nama sensor + angka) tapi angkanya diberi warna: HIJAU = normal
+    (di bawah 70 derajat), ORANYE = mulai panas (70-85), MERAH =
+    kepanasan (di atas 85) - sekali lirik langsung ketahuan sensor
+    mana yang perlu diperhatikan.
   - SUHU DI TELEGRAM JUGA BERWARNA. Laporan harian 24 jam kini membawa
-  deretan suhu tiap sensor lengkap dengan penanda warnanya, dan siaga
-  kesehatan kritis ikut menandai suhu yang kepanasan.
+    deretan suhu tiap sensor lengkap dengan penanda warnanya, dan siaga
+    kesehatan kritis ikut menandai suhu yang kepanasan.
   - VERSI PROGRAM KELIHATAN DI DASHBOARD. Bagian bawah halaman kini
-  menuliskan versi yang sedang berjalan, jadi mudah memastikan HP
-  membuka halaman versi terbaru (bila tertulis versi lama, cukup muat
-  ulang halamannya).
+    menuliskan versi yang sedang berjalan, jadi mudah memastikan HP
+    membuka halaman versi terbaru (bila tertulis versi lama, cukup muat
+    ulang halamannya).
 
 BARU DI VERSI 1.12 (kesehatan seluruh komponen PC - untuk PC 24 jam)
 ----------------------------------------------------------------------
@@ -471,7 +471,7 @@ DOTNET_MIN = 461808
 # v1.8: halaman unduh .NET 4.7.2 (dibuka di browser saat .NET terlalu lama)
 DOTNET_HALAMAN = "https://dotnet.microsoft.com/download/dotnet-framework/net472"
 
-# v1.8: pesan peringatan .NET hanya sekali per sesi (tidak tiap percobaan)
+# v1.8: pesan peringangan .NET hanya sekali per sesi (tidak tiap percobaan)
 _DOTNET_SUDAH = False
 
 PORT = 8000
@@ -2484,7 +2484,7 @@ def susun_kesehatan(st):
 #               3) baru setelah kritis bertahan 3 pemeriksaan dan
 #               diizinkan config: tutup program penyebabnya.
 #   CPU /  : 1) turunkan prioritas program penyebab beban; 2) bila
-#   Suhu      tetap kritis: tutup programnya (bila diizinkan).
+n#   Suhu      tetap kritis: tutup programnya (bila diizinkan).
 #   Disk   : bersihkan file sementara berumur > 7 hari (sehari
 #            sekali saja), laporkan berapa byte yang dibebaskan.
 # Proses sistem Windows, program pemantau ini sendiri, sensor suhu

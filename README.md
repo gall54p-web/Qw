@@ -5,6 +5,15 @@ jaringan, proses terberat) langsung dari browser HP/iPhone -
 lewat Wi-Fi lokal maupun dari mana saja lewat internet
 (tunnel Cloudflare gratis).
 
+v1.14.1 - perbaikan "pembaruan baru tidak terdeteksi": pemeriksaan
+version.txt kini selalu meminta salinan segar (alamat diberi penanda
+unik sehingga singgahan CDN - raw GitHub ±5 menit, jsdelivr lebih
+lama - dilompati), berkas program yang diunduh saat memperbarui juga
+selalu segar, dan ditambah sumber cadangan baru: CDN jsdelivr untuk
+repo UTAMA - PC yang jaringannya memblokir raw GitHub (kantor/ISP
+tertentu) kini tetap melihat versi terbaru, bukan hanya repo cadangan
+CPU yang bisa tertinggal versinya.
+
 v1.14 - perbaikan "daftar aplikasi terberat di dashboard": kotak
 "Aplikasi Terberat" kini menampilkan aplikasi yang sedang berjalan
 secara LANGSUNG (live, diperbarui tiap 2 detik) dan satu baris per

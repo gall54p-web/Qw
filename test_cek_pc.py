@@ -866,7 +866,7 @@ def tes_v1_9():
                 def read(self):
                     return json.dumps({"result": [
                         {"update_id": 7, "message": {"chat": {"id": 194,
-                          "first_name": "Pengguna"}}}]}).encode("utf-8")
+                          "first_name": "Pengguna"}}}}]}).encode("utf-8")
 
             return R()
 
@@ -1120,8 +1120,9 @@ def tes_v1_12_2():
             cek_pc.ambil_dari_repo = ambil_basi
             assert cek_pc.terapkan_pembaruan("9.9") is False   # ditolak
             # dicoba ulang dengan sumber segar sebelum menyerah
-            assert panggilan == [("cek_pc.py", False),
-                                 ("cek_pc_b.py", False),
+            # v1.14.1: semua unduhan kini meminta salinan segar
+            assert panggilan == [("cek_pc.py", True),
+                                 ("cek_pc_b.py", True),
                                  ("cek_pc_b.py", True)], panggilan
             assert not os.path.exists(os.path.join(tmp, "cek_pc.py")), \
                 "tidak boleh ada yang terpasang saat pasangan ditolak"
@@ -1136,8 +1137,10 @@ def tes_v1_12_2():
                 return kode_b_baru if segarkan else kode_b_lama
             cek_pc.ambil_dari_repo = ambil_pulih
             assert cek_pc.terapkan_pembaruan("9.9") is True    # diterima
-            assert panggilan == [("cek_pc.py", False),
-                                 ("cek_pc_b.py", False),
+            # v1.14.1: unduhan pertama sudah meminta salinan segar,
+            # jadi pasangan yang baik langsung diterima tanpa unduhan
+            # ulang (dulu butuh panggilan ketiga untuk yang segar)
+            assert panggilan == [("cek_pc.py", True),
                                  ("cek_pc_b.py", True)], panggilan
             with open(os.path.join(tmp, "cek_pc.py"), encoding="utf-8") as f:
                 assert f.read() == kode_a
@@ -1178,6 +1181,7 @@ def tes_v1_12_2():
         cek_pc.BASE_DIR = asli_base
 
     print("Cek fitur v1.12.2 (pasangan berkas selalu seumur) lulus.")
+
 
 
 
@@ -1382,6 +1386,99 @@ def tes_v1_14():
     print("Cek fitur v1.14 (aplikasi terberat live + kartu agen) lulus.")
 
 
+def tes_v1_14_1():
+    """v1.14.1: versi baru yang sudah terbit di repo SELALU terdeteksi.
+
+    Penyebab "pembaruan tidak terdeteksi": (1) pemeriksaan version.txt
+    mendapat salinan lama dari singgahan CDN, (2) PC yang hanya bisa
+    mencapai jsdelivr hanya melihat repo CPU yang tertinggal versinya.
+    Perbaikan: pemeriksaan versi selalu segar + sumber jsdelivr untuk
+    repo utama (sebelum repo CPU)."""
+    assert cek_pc.versi_tuple(cek_pc.__version__) >= (1, 14, 1), cek_pc.__version__
+
+    # ---- 1) daftar sumber baru: raw Qw, raw CPU, jsdelivr Qw, jsdelivr CPU ----
+    urls = cek_pc.url_file("version.txt")
+    assert len(urls) == 4, urls
+    assert urls[0].endswith("/gall54p-web/Qw/main/version.txt"), urls
+    assert urls[1].endswith("/gall54p-web/CPU/main/version.txt"), urls
+    assert "cdn.jsdelivr.net/gh/gall54p-web/Qw@" in urls[2], urls
+    assert "cdn.jsdelivr.net/gh/gall54p-web/CPU@" in urls[3], urls
+    assert all(u.endswith("/version.txt") for u in urls), urls
+    # jsdelivr repo UTAMA duluan (urutan di atas: [2] Qw sebelum [3] CPU):
+    # PC yang hanya bisa ke jsdelivr tetap melihat versi TERBARU,
+    # bukan versi repo CPU yang tertinggal
+
+    # ---- 2) segarkan=True: SEMUA alamat (termasuk raw) membawa penanda
+    #      segar sehingga singgahan CDN dilompati ----
+    tertangkap = []
+    asli_ambil = cek_pc.ambil_teks
+
+    def ambil_palsu(url, timeout=15.0):
+        tertangkap.append(url)
+        raise OSError("uji: gagal semua")
+
+    try:
+        cek_pc.ambil_teks = ambil_palsu
+        cek_pc.ambil_dari_repo("version.txt", segarkan=True)
+        assert len(tertangkap) == 4, tertangkap
+        for u in tertangkap:                   # tidak ada alamat polos
+            assert "segarkan=" in u, u
+        # alamat raw pun ikut dibebaskan dari singgahan (inti perbaikan)
+        assert "raw.githubusercontent.com" in tertangkap[0], tertangkap
+        assert "segarkan=" in tertangkap[0] and "segarkan=" in tertangkap[1], \
+            tertangkap
+    finally:
+        cek_pc.ambil_teks = asli_ambil
+
+    # tanpa segarkan: perilaku lama tetap (alamat polos)
+    tertangkap[:] = []
+    try:
+        cek_pc.ambil_teks = ambil_palsu
+        cek_pc.ambil_dari_repo("version.txt")
+        assert len(tertangkap) == 4, tertangkap
+        assert all("?" not in u for u in tertangkap), tertangkap
+    finally:
+        cek_pc.ambil_teks = asli_ambil
+
+    # ---- 3) cek_versi_baru selalu meminta salinan segar ----
+    panggil = []
+    asli_dari = cek_pc.ambil_dari_repo
+    try:
+        cek_pc.ambil_dari_repo = \
+            lambda nama, timeout=15.0, segarkan=False: \
+            panggil.append((nama, segarkan)) or None
+        assert cek_pc.cek_versi_baru() is None
+        assert panggil == [("version.txt", True)], panggil
+    finally:
+        cek_pc.ambil_dari_repo = asli_dari
+
+    # ---- 4) versi baru yang lebih tinggi terdeteksi walau singgahan basi ----
+    class Basi:
+        """version.txt singgahan: 1.13.0 (lama) polos, 1.99.0 saat segar."""
+        def __call__(self, url, timeout=15.0):
+            if "segarkan=" in url:
+                return "1.99.0"
+            return "1.13.0"
+
+    asli_v, cek_pc.__version__ = cek_pc.__version__, "1.14.1"
+    try:
+        cek_pc.ambil_teks = Basi()
+        assert cek_pc.cek_versi_baru() == "1.99.0"   # yang SEGAR dipakai
+        assert cek_pc._sumber_terakhir == \
+            "https://raw.githubusercontent.com/gall54p-web/Qw/main/version.txt"
+    finally:
+        cek_pc.ambil_teks = asli_ambil
+        cek_pc.__version__ = asli_v
+
+    # ---- 5) pasangan berkas seumur (cek_pc_b.py ikut 1.14.1) ----
+    folder = os.path.dirname(os.path.abspath(cek_pc.__file__))
+    with open(os.path.join(folder, "cek_pc_b.py"), encoding="utf-8") as f:
+        v_b = cek_pc.versi_b_dari_kode(f.read())
+    assert cek_pc.versi_tuple(v_b) >= cek_pc.versi_tuple(cek_pc.__version__), v_b
+
+    print("Cek fitur v1.14.1 (versi baru selalu terdeteksi) lulus.")
+
+
 def main():
     assert cek_pc.suhu_dari_lhm(DATA) == HARAPAN, cek_pc.suhu_dari_lhm(DATA)
 
@@ -1481,6 +1578,7 @@ def main():
     tes_v1_12_2()
     tes_v1_13()
     tes_v1_14()
+    tes_v1_14_1()
     print("Semua cek lulus.")
 
 
