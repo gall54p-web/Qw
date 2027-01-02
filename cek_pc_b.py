@@ -8,7 +8,7 @@
 # v1.12.2: penanda usia berkas ini - cek_pc.py membandingkannya dengan
 # versinya sendiri; bila tidak sama (pasangan berkas tidak seumur),
 # pasangan yang benar diunduh lagi otomatis.
-CEK_PC_B_VERSI = "1.14.2"
+CEK_PC_B_VERSI = "1.14.3"
 
 # ==================================================================
 #  TUNNEL CLOUDFLARE (akses dari internet)
@@ -417,15 +417,12 @@ h1{font-size:20px;font-weight:800;letter-spacing:.2px}
 
 <section class="card">
   <div class="sec"><h2>Aplikasi Terberat</h2><span class="note" id="pl-sub">sedang berjalan</span></div>
+  <div class="sub" style="margin-bottom:6px">Terberat CPU</div>
   <div class="plist" id="plist"></div>
-</section>
-
-<section class="card">
-  <div class="sec"><h2>Riwayat 24 Jam</h2><span class="note" id="an-sub">mengumpulkan data...</span></div>
-  <div class="sub" style="margin-bottom:6px">Terberat CPU (rata-rata saat aktif)</div>
-  <div class="plist" id="ancpu"></div>
-  <div class="sub" style="margin:10px 0 6px">Terbanyak RAM (rata-rata)</div>
-  <div class="plist" id="anram"></div>
+  <div class="sub" style="margin:10px 0 6px" id="plram-judul">Terbanyak RAM</div>
+  <div class="plist" id="plram"></div>
+  <div class="sub" style="margin:10px 0 6px" id="plgpu-judul">Terberat GPU</div>
+  <div class="plist" id="plgpu"></div>
 </section>
 
 <section class="card">
@@ -465,6 +462,9 @@ function fmtUp(s){s=Math.max(0,Math.floor(s||0));
 function cls(p){return p>=85?'crit':(p>=60?'warn':'');}
 // v1.14: jam pembaruan kartu "Aplikasi Terberat" - terlihat hidup
 function jamSkrg(){var d=new Date();function z(n){return (n<10?'0':'')+n;}
+  return z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds());}
+// v1.14.3: jam dari tanggal tertentu (mis. waktu pembacaan GPU)
+function jamDari(d){function z(n){return (n<10?'0':'')+n;}
   return z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds());}
 
 function render(s){
@@ -510,6 +510,21 @@ function render(s){
     hs+='<div class="prow"><div class="nm">'+esc(p.name)+(p.n>1?' ('+p.n+')':'')
       +'</div><b>'+(p.cpu||0)+'%</b><span>'+fmtSize(p.mem)+'</span></div>';}
   $('plist').innerHTML=hs||'<p class="hint">Belum ada data.</p>';
+  // v1.14.3: dua daftar live baru - Terbanyak RAM & Terberat GPU
+  var rl=s.proses_ram||[],j;
+  hs='';for(j=0;j<rl.length;j++){p=rl[j];
+    hs+='<div class="prow"><div class="nm">'+esc(p.name)+(p.n>1?' ('+p.n+')':'')
+      +'</div><b>'+fmtSize(p.mem)+'</b><span>'+(p.cpu||0)+'% CPU</span></div>';}
+  $('plram').innerHTML=hs||'<p class="hint">Belum ada data.</p>';
+  var gl=s.proses_gpu||[];
+  hs='';for(j=0;j<gl.length;j++){p=gl[j];
+    hs+='<div class="prow"><div class="nm">'+esc(p.name)+(p.n>1?' ('+p.n+')':'')
+      +'</div><b>'+(p.gpu||0)+'%</b><span>GPU</span></div>';}
+  $('plgpu').innerHTML=hs
+    ||'<p class="hint">'+esc(s.gpu_catatan||'GPU sedang tidak dipakai aplikasi apa pun')+'</p>';
+  var gj=$('plgpu-judul');
+  if(gj)gj.textContent='Terberat GPU'+(s.gpu_ts
+    ?' (dibaca '+jamDari(new Date(s.gpu_ts*1000))+')':'');
   var ps=$('pl-sub');if(ps)ps.textContent='langsung '+jamSkrg();
   document.title='CPU '+Math.round(c)+'% - RAM '+Math.round(r.percent)+'%';
   $('lc').textContent=Math.round(c)+'%';
@@ -626,22 +641,12 @@ function draw(){
 }
 function fmtGB(b){b=b||0;
   return b>=1073741824?(b/1073741824).toFixed(1)+' GB':(b/1048576).toFixed(0)+' MB';}
+// v1.14.3: kartu riwayat rata-rata 24 jam dihapus dari dashboard -
+// yang mencatat & menganalisa beban 24 jam kini murni tugas Agen
+// Analisis (kartu ini). Data /api/analisa tetap diambil untuk
+// diagnosisnya.
 function tickA(){j('/api/analisa').then(function(d){
   renderAgen(d);   // v1.14: kartu Agen Analisis akhirnya digambar
-  if(!d||!d.jam){$('an-sub').textContent='mengumpulkan data...';return;}
-  // v1.14: jelas ini RIWAYAT; angka dibagi jumlah inti = persen total PC
-  $('an-sub').textContent='riwayat - data '+d.jam+' jam terakhir';
-  var nc=d.ncpu||1,h='',i,r;
-  for(i=0;i<d.cpu.length;i++){r=d.cpu[i];
-    h+='<div class="prow"><div class="nm">'+esc(r.name)+'</div><b>'
-      +(r.avg/nc).toFixed(1)+'%</b><span>puncak '+(r.puncak/nc).toFixed(1)
-      +'%</span></div>';}
-  $('ancpu').innerHTML=h||'<p class="hint">Belum ada data.</p>';
-  h='';
-  for(i=0;i<d.ram.length;i++){r=d.ram[i];
-    h+='<div class="prow"><div class="nm">'+esc(r.name)+'</div><b>'+fmtGB(r.avg)+
-      '</b><span>puncak '+fmtGB(r.puncak)+'</span></div>';}
-  $('anram').innerHTML=h||'<p class="hint">Belum ada data.</p>';
 }).catch(function(){});}
 
 // v1.12: kartu Kesehatan Komponen - status tiap komponen PC
@@ -1308,8 +1313,9 @@ def main():
         % (REPO_OWNER, REPO_NAME, REPO_CADANGAN))
     if not GH["token"]:
         log("               repo utama privat: token belum diisi di")
-        log("               config_github.txt (caranya: PANDUAN.txt)")
-    log("  Analisa    : beban per aplikasi, 24 jam terakhir")
+        log("               config_github.txt (carinya: PANDUAN.txt)")
+    log("  Live       : CPU, RAM, dan GPU per aplikasi (v1.14.3)")
+    log("  Analisa    : beban 24 jam dicatat & dianalisa Agen Analisis")
     log("  Kesehatan  : seluruh komponen diperiksa tiap 1 menit (v1.12)")
     log("  Agen Perbaikan  : PC kritis diperbaiki sendiri (v1.13)")
     log("  Agen Analisis   : sebab program terberat dianalisa (v1.13)")
