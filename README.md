@@ -5,6 +5,21 @@ jaringan, proses terberat) langsung dari browser HP/iPhone -
 lewat Wi-Fi lokal maupun dari mana saja lewat internet
 (tunnel Cloudflare gratis).
 
+v1.14.4 - laporan harian Telegram kini ringkas tapi jelas: 3 teratas
+CPU & RAM plus satu baris sebab untuk yang terberat, tetap dibarengi
+kesimpulan kesehatan & suhu (laporan lengkap tetap tersimpan di
+laporan_24jam.txt); pesan alamat saat program dinyalakan tidak lagi
+dobel - dulu setelah pesan "program aktif + IP lokal" program
+mengirim lagi pesan alamat lengkap yang mengulang IP lokal & Wi-Fi
+yang sama begitu tunnel internet siap, sekarang kabar susulannya
+hanya berisi alamat internet yang baru siap; dan sensor suhu "macet"
+disembunyikan otomatis - pin suhu motherboard yang tidak tersambung
+(mis. "Temperature #3" milik chip Nuvoton) melapor angka tetap 90-an
+derajat padahal ruangan dingin sehingga kartu Suhu & siaga kesehatan
+salah lapor; sensor yang nilainya tak pernah berubah dan tinggi kini
+disembunyikan, dan dimunculkan kembali begitu nilainya benar-benar
+berubah.
+
 v1.14.3 - kartu "Aplikasi Terberat" kini TIGA daftar live: di
 bawah "Terberat CPU" (v1.14, 10 aplikasi) ada "Terbanyak RAM"
 dan "Terberat GPU" (pemakaian kartu grafis per aplikasi - berguna
