@@ -866,7 +866,7 @@ def tes_v1_9():
                 def read(self):
                     return json.dumps({"result": [
                         {"update_id": 7, "message": {"chat": {"id": 194,
-                          "first_name": "Pengguna"}}}}]}).encode("utf-8")
+                          "first_name": "Pengguna"}}}]}).encode("utf-8")
 
             return R()
 
