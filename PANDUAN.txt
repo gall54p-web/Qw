@@ -1,5 +1,5 @@
 ======================================================================
-  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.14.1)
+  PANDUAN - CEK KONDISI PC DARI IPHONE  (versi 1.14.2)
 ======================================================================
 
 APA INI?
@@ -9,6 +9,19 @@ suhu, jaringan, dan aplikasi paling berat) pada sebuah halaman
 web. Halaman itu bisa dibuka lewat Safari di iPhone, baik saat
 iPhone berada di Wi-Fi yang sama dengan PC, maupun dari mana
 saja lewat internet (mode tunnel).
+
+BARU DI VERSI 1.14.2  (nama PC di setiap pesan Telegram)
+----------------------------------------------------------------------------------
+SEMUA pesan yang dikirim program ke bot Telegram kini menyebut
+nama PC pengirimnya, bukan cuma pesan alamat dan laporan harian:
+ - Siaga kesehatan   : "[CekPC] KESEHATAN NAMA-PC: KRITIS" dan
+                       "[CekPC] Kesehatan NAMA-PC kembali SEHAT."
+ - Agen Perbaikan    : "[CekPC] AGEN PERBAIKAN NAMA-PC bertindak..."
+ - Pemasangan update : "[CekPC] NAMA-PC: memasang pembaruan v..."
+ - Pesan percobaan   : "[CekPC] Percobaan kirim dari NAMA-PC berhasil."
+Bila Anda memakai satu bot untuk beberapa PC sekaligus, sekarang
+langsung ketahuan PC mana yang sedang berkabar - dulu sebagian
+pesan hanya menulis "PC" sehingga bisa tertukar.
 
 BARU DI VERSI 1.14.1  (versi baru di repo kini SELALU terdeteksi)
 ----------------------------------------------------------------------------------
@@ -541,7 +554,7 @@ Catatan:
   - Token disimpan hanya di PC Anda, tidak pernah ikut terunggah
     ke repo, dan hanya dikirim ke github.com.
   - Tanpa token pun program tetap berjalan penuh; hanya sumber
-    pembaruanannya yang memakai repo cadangan publik.
+    pembaruannya yang memakai repo cadangan publik.
 
 
 ANALISA 24 JAM (v1.3)
@@ -800,7 +813,7 @@ dan jalankan STOP bila tidak dipakai.
 UNTUK PENGECEKAN (boleh diabaikan)
 ----------------------------------
     python test_cek_pc.py
-Memeriksa bagian pembacaan suhu, file alamat, pengaturan
+Meriksa bagian pembacaan suhu, file alamat, pengaturan
 Telegram, analisa 24 jam, perbaikan grafik, urutan repo
 pembaruan, pembandingan versi, pemulihan port otomatis,
 pengiriman Telegram di jaringan bersertifikat sendiri (v1.9),
